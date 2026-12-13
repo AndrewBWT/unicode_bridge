@@ -63,6 +63,17 @@ message(STATUS "unicode_bridge - Top level project: ${UNICODE_BRIDGE_TOP_LEVEL_P
 message(STATUS "unicode_bridge - Building tests: ${UNICODE_BRIDGE_ENABLE_TESTS}")
 message(STATUS "unicode_bridge - Building docs: ${UNICODE_BRIDGE_ENABLE_DOCS}")
 message(STATUS "unicode_bridge - Building examples: ${UNICODE_BRIDGE_ENABLE_EXAMPLES}")
+
+# Settings for unicode_bridge's own tests and examples: warnings, /utf-8 and
+# /bigobj. Not part of the library, and not created when it's used by
+# another project.
+if(UNICODE_BRIDGE_ENABLE_TESTS OR UNICODE_BRIDGE_ENABLE_EXAMPLES)
+  add_library(unicode_bridge_dev_options INTERFACE)
+  target_compile_options(unicode_bridge_dev_options INTERFACE
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /utf-8 /bigobj /external:anglebrackets /external:W0>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -pedantic>
+  )
+endif()
   
 # Add the library folder.
 add_subdirectory(library)

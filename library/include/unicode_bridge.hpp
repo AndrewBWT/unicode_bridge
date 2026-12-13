@@ -14,6 +14,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+// For std::memcpy
+#include <cstring>
 
 // ---- Macros ----
 
@@ -632,7 +634,7 @@ public:
      * @brief Gets the object's char32_character variable.
      * @return The object's char32_character variable.
      */
-    constexpr const char32_t
+    constexpr char32_t
         char32_character() const noexcept;
     /*!
      * @brief Gets the object's auxillery_data variable.
@@ -643,7 +645,7 @@ public:
      *
      * @return The object's auxillery_data variable.
      */
-    constexpr const std::uint8_t
+    constexpr std::uint8_t
         auxillery_data() const noexcept;
     /*!
      * @brief Gets the object's u16_code_points variable.
@@ -875,7 +877,7 @@ public:
      * @brief Gets the object's forward_scan_unicode_error_code variable.
      * @return The object's forward_scan_unicode_error_code variable.
      */
-    constexpr const forward_scan_unicode_error_code
+    constexpr forward_scan_unicode_error_code
         code() const noexcept;
     /*!
      * @brief Gets a reference to the object's basic_unicode_error variable.
@@ -946,7 +948,7 @@ public:
      * @brief Gets the object's std::size_t representing where the error is.
      * @return Represents where the error is in the input string.
      */
-    constexpr const std::size_t
+    constexpr std::size_t
         character_index() const noexcept;
     /*!
      * @brief Getst he object's number of characters written to the output
@@ -1154,7 +1156,7 @@ public:
      * @brief Gets the internal _code variable.
      * @return The object's _code variable.
      */
-    constexpr const unicode_to_ascii_error_code
+    constexpr unicode_to_ascii_error_code
         get_enum() const noexcept;
     /*!
      * @brief Gets a const reference to the object's _error variable.
@@ -1257,7 +1259,7 @@ public:
      * @brief Gets the local variable _code.
      * @return The local next_char32_error_code variable _code.
      */
-    constexpr const next_char32_error_code
+    constexpr next_char32_error_code
         get_enum() const noexcept;
     /*!
      * @brief Gets a const reference to the local variable _error.
@@ -1400,7 +1402,7 @@ public:
      * @brief Gets the _code local variable.
      * @return The _code local variable.
      */
-    constexpr const prev_char32_error_code
+    constexpr prev_char32_error_code
         get_enum() const noexcept;
     /*!
      * @brief Gets a cref to the internal _basic_unicode_error variable.
@@ -2728,173 +2730,40 @@ template <typename OutputChar, typename InputChar>
 requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
 constexpr std::
     expected<std::basic_string<OutputChar>, from_formatted_string_error>
-    from_formatted_unicode_string(
-        const InputChar char_arg
-    ) noexcept
-{
-    using namespace std;
-    return from_formatted_unicode_string<OutputChar>(
-        basic_string_view<InputChar>(&char_arg, 1)
-    );
-}
-
+    from_formatted_unicode_string(const InputChar char_arg) noexcept;
 template <typename OutputChar, typename InputChar>
 requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
 constexpr std::optional<std::basic_string<OutputChar>>
-    from_formatted_unicode_string_no_error(
-        const InputChar char_arg
-    ) noexcept
-{
-    using namespace std;
-    return from_formatted_unicode_string_no_error<OutputChar>(
-        basic_string_view<InputChar>(&char_arg, 1)
-    );
-}
-
+    from_formatted_unicode_string_no_error(const InputChar char_arg) noexcept;
 template <typename OutputChar, typename InputChar>
 requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
 constexpr OutputChar
-    cast_ascii(
-        const InputChar char_arg
-    ) noexcept
-{
-    return static_cast<OutputChar>(char_arg);
-}
-
+    cast_ascii(const InputChar char_arg) noexcept;
 template <typename OutputChar, typename InputChar>
 requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
 constexpr void
     append_ascii(
         std::basic_string<OutputChar>& output_arg,
         const InputChar                char_arg
-    )
-{
-    output_arg.push_back(cast_ascii<OutputChar>(char_arg));
-}
-
+    );
 template <typename OutputChar, typename ArgType>
 requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
          && std::convertible_to<
              ArgType,
              std::basic_string_view<char_type_of_t<ArgType>>>
 constexpr void
-    append_ascii(
-        std::basic_string<OutputChar>& output_arg,
-        ArgType                        str_arg
-    )
-{
-    using namespace std;
-    using InputChar = char_type_of_t<ArgType>;
-    const basic_string_view<InputChar> str_view{str_arg};
-    output_arg.reserve(output_arg.size() + str_view.size());
-    for (const InputChar char_var : str_view)
-    {
-        append_ascii(output_arg, char_var);
-    }
-}
-
+    append_ascii(std::basic_string<OutputChar>& output_arg, ArgType str_arg);
 template <typename OutputChar, typename ArgType>
 requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
          && std::convertible_to<
              ArgType,
              std::basic_string_view<char_type_of_t<ArgType>>>
 constexpr std::basic_string<OutputChar>
-    cast_ascii(
-        ArgType str_arg
-    )
-{
-    std::basic_string<OutputChar> result;
-    append_ascii(result, str_arg);
-    return result;
-}
-
+    cast_ascii(ArgType str_arg);
 template <typename CharT>
 requires is_char_type_c<CharT>
 constexpr bool
-    is_whitespace(
-        const CharT char_arg
-    ) noexcept
-{
-    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-
-    auto is_ascii_whitespace
-        = [](const char char_arg) constexpr noexcept -> bool
-    {
-        switch (char_arg)
-        {
-        case ' ':
-        case '\t':
-        case '\n':
-        case '\r':
-        case '\v':
-        case '\f':
-            return true;
-        default:
-            return false;
-        }
-    };
-
-    auto is_whitespace_char32
-        = [](const char32_t char_arg) constexpr noexcept -> bool
-    {
-        switch (char_arg)
-        {
-        case U' ':
-        case U'\t':
-        case U'\n':
-        case U'\r':
-        case U'\v':
-        case U'\f':
-        case U'\u00A0':
-        case U'\u1680':
-        case U'\u180E':
-        case U'\u2000':
-        case U'\u2001':
-        case U'\u2002':
-        case U'\u2003':
-        case U'\u2004':
-        case U'\u2005':
-        case U'\u2006':
-        case U'\u2007':
-        case U'\u2008':
-        case U'\u2009':
-        case U'\u200A':
-        case U'\u200B':
-        case U'\u2028':
-        case U'\u2029':
-        case U'\u202F':
-        case U'\u205F':
-        case U'\u3000':
-        case U'\uFEFF':
-            return true;
-        default:
-            return false;
-        }
-    };
-
-    if constexpr (std::same_as<CharT, char>)
-    {
-        return is_ascii_whitespace(char_arg);
-    }
-    else if constexpr (std::same_as<CharT, char32_t>
-                       || is_wchar_and_32_bit_c<CharT>)
-    {
-        return is_whitespace_char32(static_cast<char32_t>(char_arg));
-    }
-    else if constexpr (std::same_as<CharT, char16_t>
-                       || is_wchar_and_16_bit_c<CharT>)
-    {
-        return is_surrogate(char_arg)
-                   ? false
-                   : is_whitespace_char32(static_cast<char32_t>(char_arg));
-    }
-    else if constexpr (std::same_as<CharT, char8_t>)
-    {
-        return (char_arg > ascii_limit<CharT>())
-                   ? false
-                   : is_ascii_whitespace(static_cast<char>(char_arg));
-    }
-}
+    is_whitespace(const CharT char_arg) noexcept;
 
 struct focused_string_info
 {
@@ -2909,19 +2778,7 @@ struct focused_string_info
 
     template <typename Char>
     constexpr std::tuple<bool, bool, std::basic_string_view<Char>>
-        make_focused_string(
-            const std::basic_string_view<Char> str_arg
-        )
-    {
-        return std::make_tuple(
-            left_had_more_input,
-            right_had_more_input,
-            str_arg.substr(
-                left_begin_str,
-                left_str_size + central_str_size + right_str_size
-            )
-        );
-    }
+        make_focused_string(const std::basic_string_view<Char> str_arg);
 };
 
 /*!
@@ -2944,96 +2801,12 @@ constexpr focused_string_info
         const std::size_t               focus_size_arg,
         const std::size_t               maximum_left_chars_arg  = 8,
         const std::size_t               maximum_right_chars_arg = 8
-    ) noexcept
-{
-    using namespace std;
-    const size_t size  = string_view_arg.size();
-    const size_t index = min(idx_to_focus_on_arg, size);
-
-    // The length, in code units, of up to max_chars_arg characters starting at
-    // begin_arg.
-    auto forward_length
-        = [&](const size_t begin_arg, const size_t max_chars_arg) -> size_t
-    {
-        if constexpr (char_type_is_unicode_c<T>)
-        {
-            auto pos
-                = string_view_arg.begin() + static_cast<ptrdiff_t>(begin_arg);
-            for (size_t chars = 0;
-                 chars < max_chars_arg && pos != string_view_arg.end();
-                 ++chars)
-            {
-                // Anything that doesn't decode counts as one code unit.
-                const auto next
-                    = next_char32_no_error(pos, string_view_arg.end());
-                const auto step  = next.has_value()
-                                       ? static_cast<ptrdiff_t>(next->second)
-                                       : ptrdiff_t{1};
-                pos             += min(step, string_view_arg.end() - pos);
-            }
-            return static_cast<size_t>(
-                pos
-                - (string_view_arg.begin() + static_cast<ptrdiff_t>(begin_arg))
-            );
-        }
-        else
-        {
-            return min(max_chars_arg, size - begin_arg);
-        }
-    };
-
-    const size_t central_size = min(focus_size_arg, size - index);
-    const size_t right_begin  = index + central_size;
-    const size_t right_size
-        = forward_length(right_begin, maximum_right_chars_arg);
-
-    // The left: back up to maximum_left_chars_arg characters from the index.
-    size_t left_begin = index;
-    if constexpr (char_type_is_unicode_c<T>)
-    {
-        auto pos = string_view_arg.begin() + static_cast<ptrdiff_t>(index);
-        for (size_t chars = 0;
-             chars < maximum_left_chars_arg && pos != string_view_arg.begin();
-             ++chars)
-        {
-            // Anything that doesn't decode counts as one code unit.
-            const auto previous
-                = prev_char32_no_error(pos, string_view_arg.begin());
-            const auto step  = previous.has_value()
-                                   ? static_cast<ptrdiff_t>(previous->second)
-                                   : ptrdiff_t{1};
-            pos             -= min(step, pos - string_view_arg.begin());
-        }
-        left_begin = static_cast<size_t>(pos - string_view_arg.begin());
-    }
-    else
-    {
-        left_begin = index - min(maximum_left_chars_arg, index);
-    }
-
-    return focused_string_info{
-        .left_had_more_input  = left_begin > 0,
-        .left_begin_str       = left_begin,
-        .left_str_size        = index - left_begin,
-        .central_begin_str    = index,
-        .central_str_size     = central_size,
-        .right_begin_str      = right_begin,
-        .right_str_size       = right_size,
-        .right_had_more_input = right_begin + right_size < size,
-    };
-}
-
+    ) noexcept;
 template <typename To, typename FromChar>
 requires is_char_type_c<To> && is_char_type_c<FromChar>
          && char_convertible_to_c<FromChar, To>
 constexpr const To*
-    cast_char_ptr(
-        const FromChar* ptr_arg
-    ) noexcept
-{
-    return reinterpret_cast<const To*>(ptr_arg);
-}
-
+    cast_char_ptr(const FromChar* ptr_arg) noexcept;
 template <typename To, typename StringLike>
 requires is_char_type_c<To> && is_char_type_c<char_type_of_t<StringLike>>
          && char_convertible_to_c<char_type_of_t<StringLike>, To>
@@ -3041,15 +2814,7 @@ requires is_char_type_c<To> && is_char_type_c<char_type_of_t<StringLike>>
              StringLike,
              std::basic_string_view<char_type_of_t<StringLike>>>
 constexpr std::basic_string_view<To>
-    cast_string_view(
-        const StringLike& str
-    ) noexcept
-{
-    using namespace std;
-    using From = char_type_of_t<StringLike>;
-    auto sv    = basic_string_view<From>(str);
-    return basic_string_view<To>(cast_char_ptr<To>(sv.data()), sv.size());
-}
+    cast_string_view(const StringLike& str) noexcept;
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 // ---- Internal namespace definitions
@@ -4197,7 +3962,6 @@ constexpr std::u8string
         bool ascii_output_arg
     ) noexcept
 {
-    using arr_entry = std::pair<char8_t, char8_t>;
     using namespace std;
     constexpr auto escape_sequences_var = escape_sequences();
     u8string       msg;
@@ -4222,7 +3986,7 @@ constexpr std::u8string
     }
     u8string second_msg;
     size_t   jdx = 1;
-    for (const auto hex_escape_sequence : hex_escape_sequences)
+    for (const auto& hex_escape_sequence : hex_escape_sequences)
     {
         msg.append(u8"'\\");
         msg.push_back(get<0>(hex_escape_sequence));
@@ -4413,6 +4177,9 @@ constexpr std::u8string
         utf32_invalid(codepoint_as_hex);
     }
     break;
+    case generic_error:
+        // The wrapping error writes its own message.
+        break;
     }
     return msg;
 }
@@ -4429,13 +4196,13 @@ constexpr const std::array<char8_t, 4>&
     return _u8_code_points;
 }
 
-constexpr const char32_t
+constexpr char32_t
     basic_unicode_error::char32_character() const noexcept
 {
     return _char32_character;
 }
 
-constexpr const std::uint8_t
+constexpr std::uint8_t
     basic_unicode_error::auxillery_data() const noexcept
 {
     return _auxillery_data;
@@ -4786,11 +4553,14 @@ constexpr std::u8string
             character_index_arg, string_arg
         ));
         break;
+    case generic_error:
+        // The wrapping error writes its own message.
+        break;
     }
     return msg;
 }
 
-constexpr const forward_scan_unicode_error::forward_scan_unicode_error_code
+constexpr forward_scan_unicode_error::forward_scan_unicode_error_code
     forward_scan_unicode_error::code() const noexcept
 {
     return _code;
@@ -4833,7 +4603,7 @@ constexpr const forward_scan_unicode_error&
     return _forward_scan_unicode_error;
 }
 
-constexpr const std::size_t
+constexpr std::size_t
     unicode_conversion_error::character_index() const noexcept
 {
     return _character_index;
@@ -5466,6 +5236,7 @@ constexpr Out
                 ++it; // the decoder doesn't advance on failure
             }
         }
+        return out_arg;
     }
     else if constexpr (sizeof(CharT) == 2)
     {
@@ -5482,6 +5253,7 @@ constexpr Out
                 emit(unit); // BMP character or lone surrogate
             }
         }
+        return out_arg;
     }
     else
     {
@@ -5489,8 +5261,8 @@ constexpr Out
         {
             emit(static_cast<char32_t>(c));
         }
+        return out_arg;
     }
-    return out_arg;
 }
 
 template <typename CharT>
@@ -5723,7 +5495,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     return msg;
 }
 
-constexpr const unicode_to_ascii_error::unicode_to_ascii_error_code
+constexpr unicode_to_ascii_error::unicode_to_ascii_error_code
     unicode_to_ascii_error::get_enum() const noexcept
 {
     return _code;
@@ -5802,7 +5574,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     return msg;
 }
 
-constexpr const next_char32_error::next_char32_error_code
+constexpr next_char32_error::next_char32_error_code
     next_char32_error::get_enum() const noexcept
 {
     return _code;
@@ -6127,11 +5899,18 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(ending_msg());
         break;
     }
+    case iterator_end:
+        msg.append(
+            u8"The current iterator passed to the function was equal to the "
+            u8"begin iterator — signifying that there were no more code units "
+            u8"to read before it, and the function was terminated."
+        );
+        break;
     }
     return msg;
 }
 
-constexpr const prev_char32_error::prev_char32_error_code
+constexpr prev_char32_error::prev_char32_error_code
     prev_char32_error::get_enum() const noexcept
 {
     return _code;
@@ -7202,7 +6981,7 @@ constexpr next_char32_result<std::pair<char32_t, std::size_t>>
 {
     using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    using CharT = ItteratorType::value_type;
+    using CharT = std::iter_value_t<ItteratorType>;
     return next_char32_internal_with_iterator_checking<
         true,
         ItteratorType,
@@ -7220,7 +6999,7 @@ constexpr std::optional<std::pair<char32_t, std::size_t>>
 {
     using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    using CharT = ItteratorType::value_type;
+    using CharT = std::iter_value_t<ItteratorType>;
     return next_char32_internal_with_iterator_checking<
         false,
         ItteratorType,
@@ -7304,7 +7083,7 @@ constexpr prev_char32_result<std::pair<char32_t, std::size_t>>
 {
     using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    using CharT = ItteratorType::value_type;
+    using CharT = std::iter_value_t<ItteratorType>;
     return prev_char32_internal_with_iterator_checking<
         true,
         ItteratorType,
@@ -7322,7 +7101,7 @@ constexpr std::optional<std::pair<char32_t, std::size_t>>
 {
     using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    using CharT = ItteratorType::value_type;
+    using CharT = std::iter_value_t<ItteratorType>;
     return prev_char32_internal_with_iterator_checking<
         false,
         ItteratorType,
@@ -7474,6 +7253,19 @@ constexpr std::basic_string<OutputChar>
     return return_value;
 }
 
+template <typename OutputChar, typename InputChar>
+requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
+constexpr std::basic_string<OutputChar>
+    to_formatted_unicode_string(
+        const InputChar char_arg
+    ) noexcept
+{
+    using namespace std;
+    return to_formatted_unicode_string<OutputChar>(
+        basic_string_view<InputChar>(&char_arg, 1)
+    );
+}
+
 template <typename OutputChar, typename ArgType>
 requires is_char_type_c<char_type_of_t<ArgType>>
          && std::convertible_to<
@@ -7541,15 +7333,304 @@ constexpr std::optional<std::pair<std::basic_string<OutputChar>, ItteratorType>>
 
 template <typename OutputChar, typename InputChar>
 requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
-constexpr std::basic_string<OutputChar>
-    to_formatted_unicode_string(
+constexpr std::
+    expected<std::basic_string<OutputChar>, from_formatted_string_error>
+    from_formatted_unicode_string(
         const InputChar char_arg
     ) noexcept
 {
     using namespace std;
-    return to_formatted_unicode_string<OutputChar>(
+    return from_formatted_unicode_string<OutputChar>(
         basic_string_view<InputChar>(&char_arg, 1)
     );
+}
+
+template <typename OutputChar, typename InputChar>
+requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
+constexpr std::optional<std::basic_string<OutputChar>>
+    from_formatted_unicode_string_no_error(
+        const InputChar char_arg
+    ) noexcept
+{
+    using namespace std;
+    return from_formatted_unicode_string_no_error<OutputChar>(
+        basic_string_view<InputChar>(&char_arg, 1)
+    );
+}
+
+template <typename OutputChar, typename InputChar>
+requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
+constexpr OutputChar
+    cast_ascii(
+        const InputChar char_arg
+    ) noexcept
+{
+    return static_cast<OutputChar>(char_arg);
+}
+
+template <typename OutputChar, typename InputChar>
+requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
+constexpr void
+    append_ascii(
+        std::basic_string<OutputChar>& output_arg,
+        const InputChar                char_arg
+    )
+{
+    output_arg.push_back(cast_ascii<OutputChar>(char_arg));
+}
+
+template <typename OutputChar, typename ArgType>
+requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
+         && std::convertible_to<
+             ArgType,
+             std::basic_string_view<char_type_of_t<ArgType>>>
+constexpr void
+    append_ascii(
+        std::basic_string<OutputChar>& output_arg,
+        ArgType                        str_arg
+    )
+{
+    using namespace std;
+    using InputChar = char_type_of_t<ArgType>;
+    const basic_string_view<InputChar> str_view{str_arg};
+    output_arg.reserve(output_arg.size() + str_view.size());
+    for (const InputChar char_var : str_view)
+    {
+        append_ascii(output_arg, char_var);
+    }
+}
+
+template <typename OutputChar, typename ArgType>
+requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
+         && std::convertible_to<
+             ArgType,
+             std::basic_string_view<char_type_of_t<ArgType>>>
+constexpr std::basic_string<OutputChar>
+    cast_ascii(
+        ArgType str_arg
+    )
+{
+    std::basic_string<OutputChar> result;
+    append_ascii(result, str_arg);
+    return result;
+}
+
+template <typename CharT>
+requires is_char_type_c<CharT>
+constexpr bool
+    is_whitespace(
+        const CharT char_arg
+    ) noexcept
+{
+    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
+
+    auto is_ascii_whitespace
+        = [](const char char_arg) constexpr noexcept -> bool
+    {
+        switch (char_arg)
+        {
+        case ' ':
+        case '\t':
+        case '\n':
+        case '\r':
+        case '\v':
+        case '\f':
+            return true;
+        default:
+            return false;
+        }
+    };
+
+    auto is_whitespace_char32
+        = [](const char32_t char_arg) constexpr noexcept -> bool
+    {
+        switch (char_arg)
+        {
+        case U' ':
+        case U'\t':
+        case U'\n':
+        case U'\r':
+        case U'\v':
+        case U'\f':
+        case U'\u00A0':
+        case U'\u1680':
+        case U'\u180E':
+        case U'\u2000':
+        case U'\u2001':
+        case U'\u2002':
+        case U'\u2003':
+        case U'\u2004':
+        case U'\u2005':
+        case U'\u2006':
+        case U'\u2007':
+        case U'\u2008':
+        case U'\u2009':
+        case U'\u200A':
+        case U'\u200B':
+        case U'\u2028':
+        case U'\u2029':
+        case U'\u202F':
+        case U'\u205F':
+        case U'\u3000':
+        case U'\uFEFF':
+            return true;
+        default:
+            return false;
+        }
+    };
+
+    if constexpr (std::same_as<CharT, char>)
+    {
+        return is_ascii_whitespace(char_arg);
+    }
+    else if constexpr (std::same_as<CharT, char32_t>
+                       || is_wchar_and_32_bit_c<CharT>)
+    {
+        return is_whitespace_char32(static_cast<char32_t>(char_arg));
+    }
+    else if constexpr (std::same_as<CharT, char16_t>
+                       || is_wchar_and_16_bit_c<CharT>)
+    {
+        return is_surrogate(char_arg)
+                   ? false
+                   : is_whitespace_char32(static_cast<char32_t>(char_arg));
+    }
+    else if constexpr (std::same_as<CharT, char8_t>)
+    {
+        return (char_arg > ascii_limit<CharT>())
+                   ? false
+                   : is_ascii_whitespace(static_cast<char>(char_arg));
+    }
+}
+
+template <typename Char>
+constexpr std::tuple<bool, bool, std::basic_string_view<Char>>
+    focused_string_info::make_focused_string(
+        const std::basic_string_view<Char> str_arg
+    )
+{
+    return std::make_tuple(
+        left_had_more_input,
+        right_had_more_input,
+        str_arg.substr(
+            left_begin_str, left_str_size + central_str_size + right_str_size
+        )
+    );
+}
+
+template <typename T>
+constexpr focused_string_info
+    make_focused_string_info(
+        const std::basic_string_view<T> string_view_arg,
+        const std::size_t               idx_to_focus_on_arg,
+        const std::size_t               focus_size_arg,
+        const std::size_t               maximum_left_chars_arg,
+        const std::size_t               maximum_right_chars_arg
+    ) noexcept
+{
+    using namespace std;
+    const size_t size  = string_view_arg.size();
+    const size_t index = min(idx_to_focus_on_arg, size);
+
+    // The length, in code units, of up to max_chars_arg characters starting at
+    // begin_arg.
+    auto forward_length
+        = [&](const size_t begin_arg, const size_t max_chars_arg) -> size_t
+    {
+        if constexpr (char_type_is_unicode_c<T>)
+        {
+            auto pos
+                = string_view_arg.begin() + static_cast<ptrdiff_t>(begin_arg);
+            for (size_t chars = 0;
+                 chars < max_chars_arg && pos != string_view_arg.end();
+                 ++chars)
+            {
+                // Anything that doesn't decode counts as one code unit.
+                const auto next
+                    = next_char32_no_error(pos, string_view_arg.end());
+                const auto step  = next.has_value()
+                                       ? static_cast<ptrdiff_t>(next->second)
+                                       : ptrdiff_t{1};
+                pos             += min(step, string_view_arg.end() - pos);
+            }
+            return static_cast<size_t>(
+                pos
+                - (string_view_arg.begin() + static_cast<ptrdiff_t>(begin_arg))
+            );
+        }
+        else
+        {
+            return min(max_chars_arg, size - begin_arg);
+        }
+    };
+
+    const size_t central_size = min(focus_size_arg, size - index);
+    const size_t right_begin  = index + central_size;
+    const size_t right_size
+        = forward_length(right_begin, maximum_right_chars_arg);
+
+    // The left: back up to maximum_left_chars_arg characters from the index.
+    size_t left_begin = index;
+    if constexpr (char_type_is_unicode_c<T>)
+    {
+        auto pos = string_view_arg.begin() + static_cast<ptrdiff_t>(index);
+        for (size_t chars = 0;
+             chars < maximum_left_chars_arg && pos != string_view_arg.begin();
+             ++chars)
+        {
+            // Anything that doesn't decode counts as one code unit.
+            const auto previous
+                = prev_char32_no_error(pos, string_view_arg.begin());
+            const auto step  = previous.has_value()
+                                   ? static_cast<ptrdiff_t>(previous->second)
+                                   : ptrdiff_t{1};
+            pos             -= min(step, pos - string_view_arg.begin());
+        }
+        left_begin = static_cast<size_t>(pos - string_view_arg.begin());
+    }
+    else
+    {
+        left_begin = index - min(maximum_left_chars_arg, index);
+    }
+
+    return focused_string_info{
+        .left_had_more_input  = left_begin > 0,
+        .left_begin_str       = left_begin,
+        .left_str_size        = index - left_begin,
+        .central_begin_str    = index,
+        .central_str_size     = central_size,
+        .right_begin_str      = right_begin,
+        .right_str_size       = right_size,
+        .right_had_more_input = right_begin + right_size < size,
+    };
+}
+
+template <typename To, typename FromChar>
+requires is_char_type_c<To> && is_char_type_c<FromChar>
+         && char_convertible_to_c<FromChar, To>
+constexpr const To*
+    cast_char_ptr(
+        const FromChar* ptr_arg
+    ) noexcept
+{
+    return reinterpret_cast<const To*>(ptr_arg);
+}
+
+template <typename To, typename StringLike>
+requires is_char_type_c<To> && is_char_type_c<char_type_of_t<StringLike>>
+         && char_convertible_to_c<char_type_of_t<StringLike>, To>
+         && std::convertible_to<
+             StringLike,
+             std::basic_string_view<char_type_of_t<StringLike>>>
+constexpr std::basic_string_view<To>
+    cast_string_view(
+        const StringLike& str
+    ) noexcept
+{
+    using namespace std;
+    using From = char_type_of_t<StringLike>;
+    auto sv    = basic_string_view<From>(str);
+    return basic_string_view<To>(cast_char_ptr<To>(sv.data()), sv.size());
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
@@ -9138,7 +9219,8 @@ constexpr std::conditional_t<
                         using enum forward_scan_unicode_error::
                             invalid_continuation_byte_sub_error;
                         forward_scan_unicode_error::
-                            invalid_continuation_byte_sub_error sub_error;
+                            invalid_continuation_byte_sub_error sub_error
+                            = size_2_invalid_indexes_1;
                         switch (code_point_size)
                         {
                         case 2:
@@ -9228,7 +9310,6 @@ constexpr std::conditional_t<
     auto next_from_u16_string
         = [&](const T iterator_arg, const T itt_end_arg) -> rv_t
     {
-        using CharT = std::iterator_traits<T>::value_type;
         auto           local_iterator{iterator_arg};
         const char16_t first_element{static_cast<char16_t>(*local_iterator)};
         if (is_high_surrogate(first_element))

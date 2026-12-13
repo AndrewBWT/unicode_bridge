@@ -18,6 +18,7 @@ if(NOT DEFINED UNICODE_BRIDGE_TESTS_INCLUDED)
   set(UNICODE_BRIDGE_TESTS_REQUIRED_LIBS
     Catch2::Catch2
     unicode_bridge
+    unicode_bridge_dev_options
   )
 
   #There are some additional entries at the end which are not mirrored by files in the library.
@@ -38,7 +39,7 @@ if(NOT DEFINED UNICODE_BRIDGE_TESTS_INCLUDED)
   # Add the include directory to the target.
   target_include_directories(${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME} PRIVATE include)
   # Link the REQUIRED_LIBS to the LIBRARY.
-  target_link_libraries(${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME} PUBLIC ${UNICODE_BRIDGE_TESTS_REQUIRED_LIBS})
+  target_link_libraries(${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME} PRIVATE ${UNICODE_BRIDGE_TESTS_REQUIRED_LIBS})
   # Ensure that the IDE sees the files in the file structure they are organised in.
   
   # Adds the test as a command.

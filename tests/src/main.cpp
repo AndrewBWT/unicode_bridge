@@ -62,21 +62,9 @@ inline void
     INFO(
         "error r arg code points = " << arr_to_str(error_r_arg.u8_code_points())
     );
-    if (error_l_arg.u8_code_points() != error_r_arg.u8_code_points())
-    {
-        int x = 4;
-    }
     REQUIRE(error_l_arg.u8_code_points() == error_r_arg.u8_code_points());
     REQUIRE(error_l_arg.char32_character() == error_r_arg.char32_character());
-    if (error_l_arg.auxillery_data() != error_r_arg.auxillery_data())
-    {
-        int x = 4;
-    }
     REQUIRE(error_l_arg.auxillery_data() == error_r_arg.auxillery_data());
-    if (error_l_arg.u16_code_points() != error_r_arg.u16_code_points())
-    {
-        int x = 4;
-    }
     REQUIRE(error_l_arg.u16_code_points() == error_r_arg.u16_code_points());
     REQUIRE(error_l_arg.character_type() == error_r_arg.character_type());
 }
@@ -113,10 +101,6 @@ inline void
         const unicode_bridge::next_char32_error& error_r_arg
     )
 {
-    if (error_l_arg.get_enum() != error_r_arg.get_enum())
-    {
-        int x = 4;
-    }
     REQUIRE(error_l_arg.get_enum() == error_r_arg.get_enum());
     equal_forward_unicode_error(error_l_arg.error(), error_r_arg.error());
 }
@@ -127,10 +111,6 @@ inline void
         const unicode_bridge::prev_char32_error& error_r_arg
     )
 {
-    if (error_l_arg.get_enum() != error_r_arg.get_enum())
-    {
-        int x = 4;
-    }
     REQUIRE(error_l_arg.get_enum() == error_r_arg.get_enum());
     equal_basic_unicode_error(error_l_arg.error(), error_r_arg.error());
 }
@@ -1524,11 +1504,6 @@ inline void
                         );
                         if (get<1>(result_arg).has_value())
                         {
-                            if ((get<1>(result_arg).value().first)
-                                != partial_str_res)
-                            {
-                                int x = 4;
-                            }
                             REQUIRE(
                                 (get<1>(result_arg).value().first)
                                 == partial_str_res
@@ -1706,29 +1681,10 @@ inline void
                 }
                 if (get<1>(result_arg).has_value())
                 {
-                    if (not (
-                            (get<1>(result_arg).value()) ==
-
-                            unicode_conversion_with_exception<CharT>(
-                                u32_output_string
-                            )
-                        ))
-                    {
-                        int  x = 4;
-                        auto result{
-                            unicode_bridge::convert_ascii_to_unicode<CharT>(
-                                input_arg
-                            )
-                        };
-                    }
                     auto resk = unicode_conversion_with_exception<CharT>(
                         u32_output_string
                     );
-                    REQUIRE(
-                        (get<1>(result_arg).value()) ==
-
-                        resk
-                    );
+                    REQUIRE((get<1>(result_arg).value()) == resk);
                 }
                 else
                 {
@@ -1952,11 +1908,6 @@ inline void
             }
             if (get<1>(result_arg).has_value())
             {
-                if ((get<1>(result_arg).value()) == expected_output)
-                {
-                    int  x         = 4;
-                    auto converted = unicode_conversion<CharU>(input_argument);
-                }
                 REQUIRE((get<1>(result_arg).value()) == expected_output);
             }
             else
@@ -2956,7 +2907,7 @@ inline void
     run_valid_next_char32_t_checks(
         const std::vector<std::pair<
             std::basic_string<CharT>,
-            std::vector<std::pair<char32_t, std::size_t>>>>& valid_strs_arg
+            std::vector<std::pair<char32_t, std::ptrdiff_t>>>>& valid_strs_arg
     )
 {
     using namespace std;
@@ -2975,21 +2926,14 @@ inline void
                 INFO(
                     "Expected output index = "
                     << idx << " Expected character = `"
-                    << convert_unicode_to_string(
-                           basic_string<CharT>(1, unicode_char)
-                       )
+                    << convert_unicode_to_string(u32string(1, unicode_char))
                     << ", iterator index = " << iterator_index
                 );
                 ++idx;
                 auto test_result_1 = [&](const auto& pair_arg)
                 {
-                    if (pair_arg.first != unicode_char
-                        || pair_arg.second != iterator_index)
-                    {
-                        int x = 4;
-                    }
                     REQUIRE(pair_arg.first == unicode_char);
-                    REQUIRE(pair_arg.second == iterator_index);
+                    REQUIRE(std::cmp_equal(pair_arg.second,iterator_index));
                 };
                 // Test with error returned.
                 auto res = next_char32(current_iterator, end_iterator);
@@ -3170,13 +3114,6 @@ inline void
                 );
                 auto test_result_3 = [&](const auto& character_arg)
                 {
-                    if (not (
-                            std::distance(new_iterator, next_iterator)
-                            == (iterator_index)
-                        ))
-                    {
-                        int x = 4;
-                    }
                     CHECK(character_arg == unicode_char);
                     CHECK(
                         std::distance(new_iterator, next_iterator)
@@ -3256,7 +3193,7 @@ namespace unicode_bridge_test_cases
 template <typename CharT>
 std::vector<std::pair<
     std::basic_string<CharT>,
-    std::vector<std::pair<char32_t, std::size_t>>>>
+    std::vector<std::pair<char32_t, std::ptrdiff_t>>>>
     get_valid_next_char_32_t_data()
 {
     using namespace std;
@@ -3264,7 +3201,7 @@ std::vector<std::pair<
     using namespace unicode_bridge_testing;
     using namespace unicode_bridge::internal;
     std::array<std::u8string, 4> arr;
-    initializer_list<pair<u8string, vector<pair<char32_t, size_t>>>>
+    initializer_list<pair<u8string, vector<pair<char32_t, ptrdiff_t>>>>
         valid_results_u8 = {
             // single ASCII character
             {u8"a",
@@ -3305,7 +3242,7 @@ std::vector<std::pair<
                  {U'→', 3},
              }},
     };
-    initializer_list<pair<u16string, vector<pair<char32_t, size_t>>>>
+    initializer_list<pair<u16string, vector<pair<char32_t, ptrdiff_t>>>>
         valid_results_u16 = {
             // single ASCII character
             {u"a",
@@ -3344,7 +3281,7 @@ std::vector<std::pair<
                  {U'😀', 2},
              }},
     };
-    initializer_list<pair<u32string, vector<pair<char32_t, size_t>>>>
+    initializer_list<pair<u32string, vector<pair<char32_t, ptrdiff_t>>>>
         valid_results_u32 = {
             // single ASCII character
             {U"a",
@@ -3384,7 +3321,7 @@ std::vector<std::pair<
                  {U'→', 1},
              }},
     };
-    vector<pair<basic_string<CharT>, vector<pair<char32_t, size_t>>>> rv;
+    vector<pair<basic_string<CharT>, vector<pair<char32_t, ptrdiff_t>>>> rv;
     auto fill_vector_func = [&]<typename T>(T list_arg)
     {
         for (auto& [unicode_str, vect] : list_arg)
@@ -3489,9 +3426,9 @@ inline void
     using namespace std;
     using namespace unicode_bridge;
     size_t info_idx{1};
-    auto   char_printer = [&](const CharT character_arg)
+    auto   char_printer = [&]<typename T>(const T character_arg)
     {
-        return convert_unicode_to_string(basic_string<CharT>(1, character_arg));
+        return convert_unicode_to_string(basic_string<T>(1, character_arg));
     };
     for (auto&& [str, idx, expected_output] : invalid_strs_arg)
     {
@@ -3585,8 +3522,8 @@ inline void
             }
             try
             {
-                auto res4a = next_char32_and_increment_iterator_with_exception(
-                    current_iterator, end_iterator
+                std::ignore = next_char32_and_increment_iterator_with_exception(
+                    new_iterator, end_iterator
                 );
                 FAIL("Unexpected successful call of "
                      "next_char32_t_with_exception.");
@@ -4014,75 +3951,88 @@ std::vector<std::tuple<
             // advance into the middle of a 2-byte sequence
             {u8"£",
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\xA3'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0xA3)
                  )
              )},
 
             // advance into the middle of a 3-byte sequence
             {u8"→",
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x86'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x86)
                  )
              )},
             {u8"→",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x92'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x92)
                  )
              )},
 
             // advance into the middle of a 4-byte sequence
             {u8"𝄞",
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x9D'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x9D)
                  )
              )},
             {u8"𝄞",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x84'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x84)
                  )
              )},
             {u8"𝄞",
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x9E'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x9E)
                  )
              )},
 
             // advance past ASCII into middle of multibyte
             {u8"a£",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\xA3'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0xA3)
                  )
              )},
             {u8"a→",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x86'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x86)
                  )
              )},
             {u8"a→",
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x92'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x92)
                  )
              )},
             {u8"a𝄞",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x9D'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x9D)
                  )
              )},
 
             // advance past a valid multibyte into middle of another
             {u8"£→",
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x86'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x86)
                  )
              )},
             {u8"→𝄞",
              4, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x9D'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x9D)
                  )
              )},
             {u8"→𝄞",
              5, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte('\x84'
+                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0x84)
                  )
              )},
     };
@@ -4371,9 +4321,9 @@ inline void
     using namespace std;
     using namespace unicode_bridge;
     size_t info_idx{1};
-    auto   char_printer = [&](const CharT character_arg)
+    auto   char_printer = [&]<typename T>(const T character_arg)
     {
-        return convert_unicode_to_string(basic_string<CharT>(1, character_arg));
+        return convert_unicode_to_string(basic_string<T>(1, character_arg));
     };
     for (auto&& [str, idx, expected_output] : invalid_strs_arg)
     {
@@ -4469,8 +4419,8 @@ inline void
             }
             try
             {
-                auto res4a = prev_char32_and_decrement_iterator_with_exception(
-                    current_iterator, end_iterator
+                std::ignore = prev_char32_and_decrement_iterator_with_exception(
+                    new_iterator, end_iterator
                 );
                 FAIL("Unexpected successful call of "
                      "prev_char32_t_with_exception.");
@@ -5038,12 +4988,6 @@ inline void
             std::u8string result1
                 = to_formatted_unicode_string<char8_t>(input_arg);
             INFO("Actual output " << convert_unicode_to_string(result1));
-            if (result1 != output_arg)
-            {
-                int           x = 4;
-                std::u8string result4
-                    = to_formatted_unicode_string<char8_t>(input_arg);
-            }
             REQUIRE(result1 == output_arg);
 
             auto result2 = to_formatted_unicode_string<char16_t>(input_arg);
@@ -5063,17 +5007,10 @@ inline void
                     = from_formatted_unicode_string<CharT>(test_arg);
                 if (result_var.has_value())
                 {
-                    if (not (str == result_var.value()))
-                    {
-                        auto result_var
-                            = from_formatted_unicode_string<CharT>(test_arg);
-                    }
                     REQUIRE(str == result_var.value());
                 }
                 else
                 {
-                    auto result_var
-                        = from_formatted_unicode_string<CharT>(test_arg);
                     FAIL();
                 }
             };
@@ -5643,7 +5580,7 @@ std::vector<std::pair<std::basic_string<CharT>, std::u8string>>
     {
         for (auto& [unicode_str, u8str] : list_arg)
         {
-            rv.push_back(make_tuple(spl_convert<CharT>(unicode_str), u8str));
+            rv.push_back(make_pair(spl_convert<CharT>(unicode_str), u8str));
         }
     };
     if constexpr (same_as<char, CharT>)
@@ -5816,18 +5753,6 @@ inline void
                 );
                 INFO(lhs);
                 INFO(rhs);
-                if (lhs != rhs)
-                {
-                    for (size_t idx = 0; idx < lhs.size(); idx++)
-                    {
-                        // if (lhs[idx] != rhs[idx])
-                        {
-                            int x = 4;
-                        }
-                    }
-                    auto res2 = unicode_bridge::from_formatted_unicode_string<
-                        OutputChar>(str_like_object);
-                }
                 CHECK(lhs == rhs);
                 CHECK(error_obj.char32() == res_error.char32());
                 CHECK(error_str == res_error.message(str_like_object));
@@ -6282,9 +6207,6 @@ std::vector<std::tuple<
              false, false,
              false},
     };
-    auto char16_type = same_as<char16_t, InputChar>
-                           ? character_type_enum::utf16
-                           : character_type_enum::utf16_wchar;
     initializer_list<tuple<
         u16string,
         from_formatted_string_error,
@@ -7247,14 +7169,16 @@ TEST_CASE(
         u8"and the function was terminated."
     );
 
-    auto check = [&]<typename OutputChar, typename CharT>(
-        const basic_string<CharT>&input_arg,
-        const size_t               offset_arg
-        )
+    auto check
+        = [&]<typename OutputChar, typename CharT>(
+              const basic_string<CharT>& input_arg, const size_t offset_arg
+          )
     {
-        INFO("CharT = " << typeid(CharT).name()
-            << ", OutputChar = " << typeid(OutputChar).name()
-            << ", offset = " << offset_arg);
+        INFO(
+            "CharT = " << typeid(CharT).name()
+                       << ", OutputChar = " << typeid(OutputChar).name()
+                       << ", offset = " << offset_arg
+        );
         const basic_string_view<CharT> sv(input_arg);
         const auto                     it = sv.begin() + offset_arg;
 
@@ -7271,21 +7195,21 @@ TEST_CASE(
         // Optional-returning version agrees.
         CHECK_FALSE(
             next_formatted_unicode_char_no_error<OutputChar>(it, sv.end())
-            .has_value()
+                .has_value()
         );
     };
 
     // Empty input, and an iterator already at the end of a non-empty input.
-    auto check_all_outputs = [&]<typename CharT>(
-        const basic_string<CharT>&input_arg,
-        const size_t               offset_arg
-        )
+    auto check_all_outputs
+        = [&]<typename CharT>(
+              const basic_string<CharT>& input_arg, const size_t offset_arg
+          )
     {
-        check.template operator() < char > (input_arg, offset_arg);
-        check.template operator() < char8_t > (input_arg, offset_arg);
-        check.template operator() < char16_t > (input_arg, offset_arg);
-        check.template operator() < char32_t > (input_arg, offset_arg);
-        check.template operator() < wchar_t > (input_arg, offset_arg);
+        check.template operator()<char>(input_arg, offset_arg);
+        check.template operator()<char8_t>(input_arg, offset_arg);
+        check.template operator()<char16_t>(input_arg, offset_arg);
+        check.template operator()<char32_t>(input_arg, offset_arg);
+        check.template operator()<wchar_t>(input_arg, offset_arg);
     };
     check_all_outputs(u8string(), 0);
     check_all_outputs(u8string(u8"hello"), 5);
@@ -7342,7 +7266,8 @@ std::vector<std::tuple<
     vector<tuple<unicode_conversion_error, u8string, optional<u8string>>>
         u8_input_output_pairs = {
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_leading_byte('\xF8'
+                 10, forward_scan_unicode_error_factory::invalid_leading_byte(
+                     char8_t(0xF8)
                  ), 0
              ), u8"The 11th code unit (0xF8) in the UTF-8 input "
              u8"passed to the function was found to be an invalid leading "
