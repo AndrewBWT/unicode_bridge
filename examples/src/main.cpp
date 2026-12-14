@@ -117,25 +117,29 @@ int
         std::pair<char32_t, std::size_t> res3
             = next_char32_with_exception(std::begin(str), std::end(str));
 
-        std::u8string_view str2         = u8"the string to check";
-        auto current_itt = std::begin(str2);
-        auto end_itt     = std::end(str2);
-        auto next_result
+        std::u8string_view str2        = u8"the string to check";
+        auto               current_itt = std::begin(str2);
+        auto               end_itt     = std::end(str2);
+        auto               next_result
             = next_char32_and_increment_iterator(current_itt, end_itt);
         while (next_result.has_value())
         {
             auto character = next_result.value();
             // Do stuff with the character.
-            next_result    = next_char32_and_increment_iterator(
-                current_itt, end_itt
-            );
+            next_result
+                = next_char32_and_increment_iterator(current_itt, end_itt);
         }
         auto with_no_error
             = next_char32_and_increment_iterator_no_error(current_itt, end_itt);
-        auto thros_exception
-            = next_char32_and_increment_iterator_with_exception(
-                current_itt, end_itt
-            );
+        try
+        {
+            auto thros_exception
+                = next_char32_and_increment_iterator_with_exception(
+                    current_itt, end_itt
+                );
+        }
+        catch (...)
+        {}
     }
     {
         std::u8string_view str = u8"the string to check";
@@ -146,24 +150,29 @@ int
         std::pair<char32_t, std::size_t> res3
             = prev_char32_with_exception(std::end(str), std::begin(str));
 
-        std::u8string_view str2 = u8"the string to check";
-        auto current_itt = std::end(str2);
-        auto end_itt     = std::begin(str2);
-        auto next_result
+        std::u8string_view str2        = u8"the string to check";
+        auto               current_itt = std::end(str2);
+        auto               end_itt     = std::begin(str2);
+        auto               next_result
             = prev_char32_and_decrement_iterator(current_itt, end_itt);
         while (next_result.has_value())
         {
             auto character = next_result.value();
             // Do stuff with the character.
-            next_result    = prev_char32_and_decrement_iterator(
-                current_itt, end_itt
-            );
+            next_result
+                = prev_char32_and_decrement_iterator(current_itt, end_itt);
         }
         auto with_no_error
             = prev_char32_and_decrement_iterator_no_error(current_itt, end_itt);
-        auto thros_exception
-            = prev_char32_and_decrement_iterator_with_exception(
-                current_itt, end_itt
-            );
+        try
+        {
+            auto thros_exception
+                = prev_char32_and_decrement_iterator_with_exception(
+                    current_itt, end_itt
+                );
+        }
+        catch (...)
+        {
+        }
     }
 }

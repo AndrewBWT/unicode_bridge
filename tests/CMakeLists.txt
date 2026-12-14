@@ -41,6 +41,5 @@ if(NOT DEFINED UNICODE_BRIDGE_TESTS_INCLUDED)
   # Ensure that the IDE sees the files in the file structure they are organised in.
   
   # Adds the test as a command.
-  add_test(NAME "Run abc_print test suite executable"
-           COMMAND ${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME} "--config" ${UNICODE_BRIDGE_TEST_RUN_ARGS})
+  add_test(NAME unicode_bridge_tests COMMAND ${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME})
 endif()
