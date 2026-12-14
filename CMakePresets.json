@@ -49,9 +49,24 @@
       "binaryDir": "${sourceDir}/build/vs2026-clang",
       "architecture": "x64",
       "toolset": "ClangCL"
+    },
+    {
+      "name": "wsl-gcc14",
+      "displayName": "WSL / Linux GCC 14 (Debug)",
+      "inherits": "base",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/wsl-gcc14",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++-14",
+        "CMAKE_BUILD_TYPE": "Debug"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
     }
   ],
-
   "buildPresets": [
     {
       "name": "vs2022-msvc-debug",
@@ -101,6 +116,17 @@
       "displayName": "Build VS 2026 (ClangCL) Release",
       "configurePreset": "vs2026-clang",
       "configuration": "Release"
+    },
+    {
+      "name": "wsl-gcc14",
+      "configurePreset": "wsl-gcc14"
     }
-  ]
+  ],
+  "testPresets": [
+  {
+    "name": "wsl-gcc14",
+    "configurePreset": "wsl-gcc14",
+    "output": { "outputOnFailure": true }
+  }
+]
 }

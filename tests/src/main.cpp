@@ -3,10 +3,10 @@
 #include <tuple>
 #include <unicode_bridge.hpp>
 #ifdef _WIN32
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
 #endif
 
 namespace unicode_bridge_testing
@@ -1283,11 +1283,6 @@ std::vector<std::tuple<
          ), "hello"},
     };
     vector<tuple<basic_string<CharT>, unicode_to_ascii_error, string>> rv;
-    for (auto& [unicode_strs, err, partial_str] : invalid_ascii_errors)
-    {
-        // rv.push_back(make_tuple(get_unicode<CharT>(unicode_strs), err,
-        // partial_str));
-    }
     auto fill_vector_func = [&]<typename T>(T list_arg)
     {
         for (auto& [unicode_str, err, partial_str] : list_arg)
@@ -2938,7 +2933,7 @@ inline void
                 auto test_result_1 = [&](const auto& pair_arg)
                 {
                     REQUIRE(pair_arg.first == unicode_char);
-                    REQUIRE(std::cmp_equal(pair_arg.second,iterator_index));
+                    REQUIRE(std::cmp_equal(pair_arg.second, iterator_index));
                 };
                 // Test with error returned.
                 auto res = next_char32(current_iterator, end_iterator);
@@ -3476,7 +3471,7 @@ inline void
 
             try
             {
-                auto res2a = next_char32_with_exception(
+                std::ignore = next_char32_with_exception(
                     current_iterator, end_iterator
                 );
                 FAIL("Unexpected successful call of "
@@ -4373,7 +4368,7 @@ inline void
 
             try
             {
-                auto res2a = prev_char32_with_exception(
+                std::ignore = prev_char32_with_exception(
                     current_iterator, end_iterator
                 );
                 FAIL("Unexpected successful call of "
@@ -5785,9 +5780,9 @@ inline void
                 input_str
             );
         }
-        if (is_char16 && same_as<OutputChar, char16_t>
-            || is_char16
-                   && same_as<OutputChar, wchar_t> && sizeof(wchar_t) == 2)
+        if (( is_char16 && same_as<OutputChar, char16_t> )
+            || (is_char16
+                && same_as<OutputChar, wchar_t> && sizeof(wchar_t) == 2))
         {
             run_all_string_types(
                 [&]<typename T2>(T2 str_input_arg)
@@ -5804,9 +5799,9 @@ inline void
                 input_str
             );
         }
-        if (is_char32 && same_as<OutputChar, char32_t>
-            || is_char32
-                   && same_as<OutputChar, wchar_t> && sizeof(wchar_t) == 4)
+        if (( is_char32 && same_as<OutputChar, char32_t> )
+            || (is_char32
+                && same_as<OutputChar, wchar_t> && sizeof(wchar_t) == 4))
         {
             run_all_string_types(
                 [&]<typename T2>(T2 str_input_arg)

@@ -1,20 +1,16 @@
-
 #include "unicode_bridge.hpp"
 
 #ifdef _WIN32
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
 #endif
 #include <iostream>
 #include <string>
 
 int
-    main(
-        int   argc,
-        char* argv[]
-    )
+    main()
 {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
@@ -177,7 +173,6 @@ int
                 );
         }
         catch (...)
-        {
-        }
+        {}
     }
 }

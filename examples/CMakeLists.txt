@@ -27,6 +27,12 @@ if(NOT DEFINED UNICODE_BRIDGE_EXAMPLES_INCLUDED)
   target_include_directories(${UNICODE_BRIDGE_EXAMPLES_EXECUTABLE_NAME} PRIVATE include)
   # Link the REQUIRED_LIBS to the LIBRARY.
   target_link_libraries(${UNICODE_BRIDGE_EXAMPLES_EXECUTABLE_NAME} PRIVATE ${UNICODE_BRIDGE_EXAMPLES_REQUIRED_LIBS})
+  
+  # Turn off unused variable warnings - used a lot in examples.
+  target_compile_options(${UNICODE_BRIDGE_EXAMPLES_EXECUTABLE_NAME}   PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/wd4189 /wd4101>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wno-unused-variable -Wno-unused-but-set-variable>
+  )
   # Ensure that the IDE sees the files in the file structure they are organised in.
   
   # Adds the test as a command.

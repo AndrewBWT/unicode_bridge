@@ -3276,6 +3276,10 @@ template <typename ResultT, typename ErrorT>
 requires unicode_bridge_error_c<ErrorT>
 ResultT
     throw_if_error(std::expected<ResultT, ErrorT> result);
+template <typename ErrorT>
+requires unicode_bridge_error_c<ErrorT>
+void
+    throw_no_return_value(const std::optional<ErrorT>& result);
 
 template <typename T, typename E>
 constexpr std::optional<T>
@@ -3647,7 +3651,6 @@ constexpr std::conditional_t<
     prev_char32_result<std::pair<char32_t, std::size_t>>,
     std::optional<std::pair<char32_t, std::size_t>>>
     prev_char32_internal_with_iterator_checking(
-        const T itt_end_arg,
         const T iterator_arg,
         const T iterator_begin_arg
     ) noexcept;
@@ -3703,7 +3706,6 @@ constexpr std::conditional_t<
     prev_char32_result<char32_t>,
     std::optional<char32_t>>
     prev_char32_and_decrement_iterator(
-        const T itt_end_arg,
         T&      iterator_arg,
         const T iterator_begin_arg
     ) noexcept;
@@ -6014,14 +6016,14 @@ constexpr std::optional<unicode_to_ascii_error>
                                     character_res.value().second
                                 ),
                                 idx,
-                                character_res.value().second,
+                                static_cast<uint8_t>(character_res.value().second),
                                 chars_written
                             )
                     );
                 }
                 else if constexpr (same_as<CharT, char16_t>
-                                   || wchar_is_16_bit
-                                          && same_as<CharT, wchar_t>)
+                                   || ( wchar_is_16_bit
+                                        && same_as<CharT, wchar_t> ) )
                 {
                     array<char16_t, 2> u16_chars
                         = {*string_iterator,
@@ -6041,8 +6043,8 @@ constexpr std::optional<unicode_to_ascii_error>
                     );
                 }
                 else if constexpr (same_as<CharT, char32_t>
-                                   || wchar_is_32_bit
-                                          && same_as<CharT, wchar_t>)
+                                   || ( wchar_is_32_bit
+                                        && same_as<CharT, wchar_t> ) )
                 {
                     return make_optional(
                         unicode_to_ascii_error_factory::
@@ -7087,7 +7089,7 @@ constexpr prev_char32_result<std::pair<char32_t, std::size_t>>
     return prev_char32_internal_with_iterator_checking<
         true,
         ItteratorType,
-        CharT>(iterator_arg, iterator_arg, itt_start_arg);
+        CharT>(iterator_arg, itt_start_arg);
 }
 
 template <typename ItteratorType>
@@ -7105,7 +7107,7 @@ constexpr std::optional<std::pair<char32_t, std::size_t>>
     return prev_char32_internal_with_iterator_checking<
         false,
         ItteratorType,
-        CharT>(iterator_arg, iterator_arg, itt_start_arg);
+        CharT>(iterator_arg, itt_start_arg);
 }
 
 template <typename ItteratorType>
@@ -7121,7 +7123,7 @@ constexpr prev_char32_result<char32_t>
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using CharT = std::iterator_traits<ItteratorType>::value_type;
     return prev_char32_and_decrement_iterator<true, ItteratorType, CharT>(
-        iterator_arg, iterator_arg, itt_start_arg
+        iterator_arg, itt_start_arg
     );
 }
 
@@ -7138,7 +7140,7 @@ constexpr std::optional<char32_t>
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using CharT = std::iterator_traits<ItteratorType>::value_type;
     return prev_char32_and_decrement_iterator<false, ItteratorType, CharT>(
-        iterator_arg, iterator_arg, itt_start_arg
+        iterator_arg, itt_start_arg
     );
 }
 
@@ -8562,7 +8564,6 @@ constexpr std::conditional_t<
     prev_char32_result<std::pair<char32_t, std::size_t>>,
     std::optional<std::pair<char32_t, std::size_t>>>
     prev_char32_internal_with_iterator_checking(
-        const T itt_end_arg,
         const T iterator_arg,
         const T iterator_begin_arg
     ) noexcept
@@ -9063,9 +9064,9 @@ constexpr std::conditional_t<
                 }
                 std::advance(local_itt, next_char_n_opt.value().second);
                 auto& next_char_n = next_char_n_opt.value().first;
-                if (next_char_n >= U'0' && next_char_n <= U'9'
-                    || next_char_n >= U'a' && next_char_n <= 'f'
-                    || next_char_n >= U'A' && next_char_n <= U'F')
+                if ((next_char_n >= U'0' && next_char_n <= U'9')
+                    || (next_char_n >= U'a' && next_char_n <= 'f')
+                    || (next_char_n >= U'A' && next_char_n <= U'F'))
                 {
                     chars_to_read[idx] = cast_ascii<char>(next_char_n);
                 }
@@ -9441,7 +9442,6 @@ constexpr std::conditional_t<
     prev_char32_result<char32_t>,
     std::optional<char32_t>>
     prev_char32_and_decrement_iterator(
-        const T itt_end_arg,
         T&      iterator_arg,
         const T iterator_begin_arg
     ) noexcept
@@ -9450,7 +9450,7 @@ constexpr std::conditional_t<
     auto prev_char32_t_result{prev_char32_internal_with_iterator_checking<
         Return_Reason,
         T,
-        Original_Type>(itt_end_arg, iterator_arg, iterator_begin_arg)};
+        Original_Type>(iterator_arg, iterator_begin_arg)};
     // If its a valid unicode character.
     if (prev_char32_t_result.has_value())
     {
