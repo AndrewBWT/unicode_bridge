@@ -34,8 +34,6 @@ if(NOT DEFINED UNICODE_BRIDGE_TESTS_INCLUDED)
   # Add the set of files to executable.
   add_executable(${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME} ${UNICODE_BRIDGE_TESTS_FILES})
   
-  set_common_compile_options(${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME})
-  
   # Add the include directory to the target.
   target_include_directories(${UNICODE_BRIDGE_TESTS_EXECUTABLE_NAME} PRIVATE include)
   # Link the REQUIRED_LIBS to the LIBRARY.

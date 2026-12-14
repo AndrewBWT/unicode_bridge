@@ -1,18 +1,3 @@
-function(set_common_compile_options TARGET)
-  target_compile_features(${TARGET} PUBLIC cxx_std_23)
-  
-  target_compile_options(${TARGET} PRIVATE
-    "$<$<CXX_COMPILER_ID:MSVC>:/bigobj>"
-    "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>"
-  )
-  if(MSVC)
-#    target_compile_options(${TARGET} PRIVATE /W4 /permissive- /bigobj /utf-8)
-  else()
-#    target_compile_options(${TARGET} PRIVATE -Wall -Wextra -pedantic)
-  endif()
-  set_target_properties(${TARGET} PROPERTIES CXX_EXTENSIONS OFF)
-endfunction()
-
 # Current CMake version. We have not tested with other versions.
 cmake_minimum_required(VERSION 3.28)
 
@@ -54,7 +39,7 @@ if(UNICODE_BRIDGE_TOP_LEVEL_PROJECT AND BUILD_TESTING)
 endif()
 
 # Set up the options for the user.
-option(UNICODE_BRIDGE_ENABLE_DOCS "Build Unicode bridge documentation" ${UNICODE_BRIDGE_TOP_LEVEL_PROJECT})
+option(UNICODE_BRIDGE_ENABLE_DOCS "Build Unicode bridge documentation (needs Doxygen)" OFF)
 option(UNICODE_BRIDGE_ENABLE_TESTS "Build Unicode bridge tests" ${UNICODE_BRIDGE_RUNNING_TESTS})
 option(UNICODE_BRIDGE_ENABLE_EXAMPLES "Build Unicode bridge examples" ${UNICODE_BRIDGE_TOP_LEVEL_PROJECT})
 
@@ -63,6 +48,11 @@ message(STATUS "unicode_bridge - Top level project: ${UNICODE_BRIDGE_TOP_LEVEL_P
 message(STATUS "unicode_bridge - Building tests: ${UNICODE_BRIDGE_ENABLE_TESTS}")
 message(STATUS "unicode_bridge - Building docs: ${UNICODE_BRIDGE_ENABLE_DOCS}")
 message(STATUS "unicode_bridge - Building examples: ${UNICODE_BRIDGE_ENABLE_EXAMPLES}")
+
+# unicode_bridge's own targets are standard C++, not GNU C++. A
+# directory-scoped variable: it applies to the targets made here and below,
+# never to a parent project.
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Settings for unicode_bridge's own tests and examples: warnings, /utf-8 and
 # /bigobj. Not part of the library, and not created when it's used by
@@ -79,14 +69,9 @@ endif()
 add_subdirectory(library)
 
 # Enable documentation if required.
-#if(UNICODE_BRIDGE_ENABLE_DOCS)
-#  find_package(Doxygen)
-#  if(Doxygen_FOUND)
-#    add_subdirectory(docs)
-#  else()
-#    message(STATUS "Doxygen not found, skipping documentation creation.")
-#  endif()
-#endif()
+if(UNICODE_BRIDGE_ENABLE_DOCS)
+  add_subdirectory(docs)
+endif()
 
 # Enable tests if required
 if(UNICODE_BRIDGE_ENABLE_TESTS)
