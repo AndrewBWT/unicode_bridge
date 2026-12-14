@@ -1,5 +1,7 @@
 # unicode_bridge
 
+[![tests](https://github.com/AndrewBWT/unicode_bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/AndrewBWT/unicode_bridge/actions/workflows/ci.yml)
+
 A C++ library for Unicode conversion and validation.
 
 - Primarily `constexpr`, C++23
@@ -8,9 +10,20 @@ A C++ library for Unicode conversion and validation.
 ## Requirements
 
 - C++23
-- MSVC (tested. GCC/Clang untested)
+- Tested with MSVC 19.52 (Visual Studio 2026) and GCC 14.2 (Linux)
 
 ## Usage
+
+Add it to a CMake project with `FetchContent`:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(unicode_bridge
+  GIT_REPOSITORY https://github.com/AndrewBWT/unicode_bridge.git
+  GIT_TAG        v0.1.0)
+FetchContent_MakeAvailable(unicode_bridge)
+target_link_libraries(your_target PRIVATE unicode_bridge::unicode_bridge)
+```
 
 Single header include:
 
@@ -41,9 +54,9 @@ using namespace unicode_bridge;
   - `is_valid_unicode` and `is_valid_ascii`.
 - Functions that when given a pair of iterator positions in a Unicode string, together representing a current position and an end-bound, can extract the next/previous Unicode scalar value from those iterators.
   - `next_char32`, `next_char32_no_error`, `prev_char32` and `prev_char32_no_error`.
-  - There are also variants `next_char32_and_increment_iterator`, `next_char32_and_increment_iterator_no_error`, `prev_char32_and_decrement_iterator` and `prev_char32_and_decrement_iterator` which move the current iterator away/towards the other iterator representing the bound of the function.
+  - There are also variants `next_char32_and_increment_iterator`, `next_char32_and_increment_iterator_no_error`, `prev_char32_and_decrement_iterator` and `prev_char32_and_decrement_iterator_no_error` which move the current iterator away/towards the other iterator representing the bound of the function.
   
-In `unicode_bridge`, we include several variants of each of the functions described above. Below we show an brief overview of all of these functions. Note the function signature does not contain the concepts that ensure the functions will only accept the correct types.
+In `unicode_bridge`, we include several variants of each of the functions described above. Below we show a brief overview of all of these functions. Note the function signature does not contain the concepts that ensure the functions will only accept the correct types.
 
 | Function Signature         | Return Type                                         | Exceptions |
 |----------------------------|-----------------------------------------------------|------------|
@@ -67,10 +80,10 @@ In `unicode_bridge`, we include several variants of each of the functions descri
 | `template<typename OutputChar> convert_ascii_to_unicode_append(const char, std::basic_string<OutputChar>&)` | `std::optional<ascii_to_unicode_error>` | None       |
 | `template<typename OutputChar> convert_ascii_to_unicode_no_error(const char)` | `std::optional<std::basic_string<OutputChar>>` | None       |
 | `template<typename OutputChar> convert_ascii_to_unicode_append_no_error(const char, std::basic_string<OutputChar>&)` | `bool` | None       |
-| `template<typename OutputChar> convert_ascii_to_unicode_with_exception(const std::string_view)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<unicode_to_ascii_error>`       |
-| `template<typename OutputChar> convert_ascii_to_unicode_append_with_exception(const std::string_view, std::basic_string<OutputChar>&)` | `void` | `unicode_bridge_exception<unicode_to_ascii_error>`       |
+| `template<typename OutputChar> convert_ascii_to_unicode_with_exception(const std::string_view)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<ascii_to_unicode_error>`       |
+| `template<typename OutputChar> convert_ascii_to_unicode_append_with_exception(const std::string_view, std::basic_string<OutputChar>&)` | `void` | `unicode_bridge_exception<ascii_to_unicode_error>`       |
 | `template<typename OutputChar> convert_ascii_to_unicode_with_exception(const char)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<ascii_to_unicode_error>`       |
-| `template<typename OutputChar> convert_ascii_to_unicode_append_with_exception(const char, std::basic_string<OutputChar>&)` | `void` | `unicode_bridge_exception<unicode_to_ascii_error>`       |
+| `template<typename OutputChar> convert_ascii_to_unicode_append_with_exception(const char, std::basic_string<OutputChar>&)` | `void` | `unicode_bridge_exception<ascii_to_unicode_error>`       |
 | `template<typename OutputChar, typename Unicode_String_Object> unicode_conversion(Unicode_String_Object)` | `std::expected<std::basic_string<OutputChar>,unicode_conversion_error>` | None       |
 | `template<typename OutputChar, typename Unicode_Char> unicode_conversion(const Unicode_Char)` | `std::expected<std::basic_string<OutputChar>,unicode_conversion_error>` | None       |
 | `template<typename OutputChar, typename Unicode_String_Object> unicode_conversion_with_exception(Unicode_String_Object)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<unicode_conversion_error>` |
@@ -82,11 +95,15 @@ In `unicode_bridge`, we include several variants of each of the functions descri
 | `template<typename Iterator_Type> next_char32(const Iterator_Type, const Iterator_Type)` | `std::expected<std::pair<char32_t,std::size_t>,next_char32_error>` | None       |
 | `template<typename Iterator_Type> next_char32_no_error(const Iterator_Type, const Iterator_Type)` | `std::optional<std::pair<char32_t,std::size_t>>` | None       |
 | `template<typename Iterator_Type> next_char32_with_exception(const Iterator_Type, const Iterator_Type)` | `std::pair<char32_t,std::size_t>` | `unicode_bridge_exception<next_char32_error>`|
-| `template<typename Iterator_Type> next_char32_and_increment_iterator_with_exception(const Iterator_Type, const Iterator_Type)` | `std::pair<char32_t,std::size_t>` | `unicode_bridge_exception<next_char32_error>`|
+| `template<typename Iterator_Type> next_char32_and_increment_iterator(Iterator_Type&, const Iterator_Type)` | `std::expected<std::pair<char32_t,std::size_t>,next_char32_error>` | None |
+| `template<typename Iterator_Type> next_char32_and_increment_iterator_no_error(Iterator_Type&, const Iterator_Type)` | `std::optional<std::pair<char32_t,std::size_t>>` | None |
+| `template<typename Iterator_Type> next_char32_and_increment_iterator_with_exception(Iterator_Type&, const Iterator_Type)` | `std::pair<char32_t,std::size_t>` | `unicode_bridge_exception<next_char32_error>`|
 | `template<typename Iterator_Type> prev_char32(const Iterator_Type, const Iterator_Type)` | `std::expected<std::pair<char32_t,std::size_t>,prev_char32_error>` | None       |
-| `template<typename Iterator_Type> prev_char32_and_increment_iterator_no_error(Iterator_Type&, const Iterator_Type)` | `std::optional<std::pair<char32_t,std::size_t>>` | None       |
+| `template<typename Iterator_Type> prev_char32_no_error(const Iterator_Type, const Iterator_Type)` | `std::optional<std::pair<char32_t,std::size_t>>` | None |
+| `template<typename Iterator_Type> prev_char32_and_decrement_iterator(Iterator_Type&, const Iterator_Type)` | `std::expected<std::pair<char32_t,std::size_t>,prev_char32_error>` | None |
+| `template<typename Iterator_Type> prev_char32_and_decrement_iterator_no_error(Iterator_Type&, const Iterator_Type)` | `std::optional<std::pair<char32_t,std::size_t>>` | None       |
 | `template<typename Iterator_Type> prev_char32_with_exception(const Iterator_Type, const Iterator_Type)` | `std::pair<char32_t,std::size_t>` | `unicode_bridge_exception<prev_char32_error>`|
-| `template<typename Iterator_Type> prev_char32_and_increment_iterator_with_exception(const Iterator_Type, const Iterator_Type)` | `std::pair<char32_t,std::size_t>` | `unicode_bridge_exception<prev_char32_error>`|
+| `template<typename Iterator_Type> prev_char32_and_decrement_iterator_with_exception(Iterator_Type&, const Iterator_Type)` | `std::pair<char32_t,std::size_t>` | `unicode_bridge_exception<prev_char32_error>`|
 
 ## Examples and Basic Documentation
 
@@ -146,7 +163,7 @@ else
 }
 ```
 
-Though it may not be obvious from the above example, but this function (and all other similar functions in `unicode_bridge`) work with any type that can be converted to a `std::basic_string_view<CharT>`, where `CharT` is a Unicode character type. So the above example uses a `const char8_t*` string. 
+Though it may not be obvious from the above example, this function (and all other similar functions in `unicode_bridge`) work with any type that can be converted to a `std::basic_string_view<CharT>`, where `CharT` is a Unicode character type. So the above example uses a `const char8_t*` string. 
 
 We have shown two ways of producing error messages using `unicode_to_ascii_error`; one that uses the original input string, and one that doesn't. This type of pattern is mirrored across all error types in `unicode_bridge`.
 
@@ -186,7 +203,7 @@ std::wstring res_wchar = convert_ascii_to_unicode_with_exception<wchar_t>('h');
 
 ### unicode_conversion
 
-`unicode_conversion` provides the core funtionality of `unicode_bridge`. It allows for conversion between different Unicode types. If the input is invalid Unicode, it returns a `unicode_conversion_error`, otherwise it is the converted Unicode string.
+`unicode_conversion` provides the core functionality of `unicode_bridge`. It allows for conversion between different Unicode types. If the input is invalid Unicode, it returns a `unicode_conversion_error`, otherwise it is the converted Unicode string.
 
 ```cpp
 std::expected<std::u8string,unicode_conversion_error> res_u8 = unicode_conversion<char8_t>(U"hello world");
@@ -217,7 +234,7 @@ This set of functions, when given two iterators representing some current positi
 
 To begin, let us concentrate on the series of functions represented by `next_char32`.
 
-At their most basic level, these functions return a Unicode scalar value and an integer representing the number of bytes processed to produce that value. This is in the form `std::pair<char32_t,std::size_t>`.
+At their most basic level, these functions return a Unicode scalar value and an integer representing the number of code units processed to produce that value. This is in the form `std::pair<char32_t,std::size_t>`.
 
 A `bool` template parameter can change the return type. This parameter, called `Return_Reason`, if set to `true` returns an `std::expected<std::pair<char32_t,std::size_t>,next_char32_error>`. If set to `false`, it returns an `std::optional<std::pair<char32_t,std::size_t>`. In essence, one returns the error, the other fails with an empty optional. There is also a variant that will throw an exception, which does not require a `bool` template parameter.
 
@@ -235,7 +252,7 @@ std::pair<char32_t, std::size_t> res3
 
 The iterators given as arguments are `const`, so they are not changed.
 
-`unicode_bridge` also provide versions which move the iterator towards the bounds iterator by the number of bytes consumed to create the character, allowing the user to easily move through a string, extracting each Unicode character.
+`unicode_bridge` also provides versions which move the iterator towards the bounds iterator by the number of code units consumed to create the character, allowing the user to easily move through a string, extracting each Unicode character.
 
 ```cpp
 std::u8string_view str2         = u8"the string to check";
@@ -253,7 +270,7 @@ while (next_result.has_value())
 }
 auto with_no_error
     = next_char32_and_increment_iterator_no_error(current_itt, end_itt);
-auto thros_exception
+auto throws_exception
     = next_char32_and_increment_iterator_with_exception(
         current_itt, end_itt
     );
@@ -285,8 +302,12 @@ while (next_result.has_value())
 }
 auto with_no_error
     = prev_char32_and_decrement_iterator_no_error(current_itt, end_itt);
-auto thros_exception
+auto throws_exception
     = prev_char32_and_decrement_iterator_with_exception(
         current_itt, end_itt
     );
 ```
+
+## License
+
+MIT - see [LICENSE](LICENSE).
