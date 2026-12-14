@@ -1,7 +1,12 @@
-#define NOMINMAX
+
 #include "unicode_bridge.hpp"
 
-#include <Windows.h>
+#ifdef _WIN32
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
 #include <fstream>
 #include <iostream>
 #include <string>

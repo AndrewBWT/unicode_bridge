@@ -2,7 +2,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <tuple>
 #include <unicode_bridge.hpp>
-#include <windows.h>
+#ifdef _WIN32
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
 
 namespace unicode_bridge_testing
 {
@@ -9554,8 +9559,9 @@ int
         char* argv[]
     )
 {
+#ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
-
+#endif
     return Catch::Session().run(argc, argv);
 }
