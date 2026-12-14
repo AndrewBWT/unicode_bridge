@@ -7,7 +7,7 @@ include(FetchContent)
 # Set up the project information
 project(
   unicode_bridge
-  VERSION 			0.0.1
+  VERSION 			0.1.0
   DESCRIPTION 		"A simple library for transforming and validating unicode strings."
   LANGUAGES 		CXX
 )
