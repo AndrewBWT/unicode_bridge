@@ -310,4 +310,4 @@ auto throws_exception
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+Boost Software License 1.0 - see [LICENSE](LICENSE).
