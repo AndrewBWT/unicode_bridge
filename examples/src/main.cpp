@@ -134,7 +134,7 @@ int
             = next_char32_and_increment_iterator_no_error(current_itt, end_itt);
         try
         {
-            auto thros_exception
+            auto throws_exception
                 = next_char32_and_increment_iterator_with_exception(
                     current_itt, end_itt
                 );
@@ -167,7 +167,7 @@ int
             = prev_char32_and_decrement_iterator_no_error(current_itt, end_itt);
         try
         {
-            auto thros_exception
+            auto throws_exception
                 = prev_char32_and_decrement_iterator_with_exception(
                     current_itt, end_itt
                 );
