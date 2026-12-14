@@ -6016,7 +6016,9 @@ constexpr std::optional<unicode_to_ascii_error>
                                     character_res.value().second
                                 ),
                                 idx,
-                                static_cast<uint8_t>(character_res.value().second),
+                                static_cast<uint8_t>(
+                                    character_res.value().second
+                                ),
                                 chars_written
                             )
                     );
@@ -8409,7 +8411,10 @@ constexpr bool
         const T char_arg
     ) noexcept
 {
-    return is_surrogate<T>(char_arg) || char_arg > char32_limit<T>();
+    // On some systems, wchar_t can be signed. So a code unit like 0xFFFF'FFFF
+    // would be -1. Static cast ensures compliance.
+    return is_surrogate<T>(char_arg)
+           || static_cast<char32_t>(char_arg) > char32_limit<char32_t>();
 }
 
 template <typename CharU>
