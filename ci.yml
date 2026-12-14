@@ -1,0 +1,86 @@
+# Builds unicode_bridge's tests and examples and runs them through ctest.
+#
+# When it runs:
+#   - every push to main (so main's badge/status is always current)
+#   - every pull request (the result shows on the PR, and branch protection
+#     can require it before merging)
+#   - manually, from the Actions tab ("Run workflow")
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# The workflow only needs to read the repository.
+permissions:
+  contents: read
+
+# If you push again to the same branch/PR while a run is in progress, cancel
+# the old run rather than letting both finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # This name is what appears in the PR checks list, and what you select
+    # when setting up branch protection. Keep the matrix names stable.
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    # Experimental jobs may fail without failing the whole workflow.
+    continue-on-error: ${{ matrix.experimental }}
+
+    strategy:
+      # Let every job finish even if one fails, so you see all failures at once.
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-msvc
+            os: windows-2025
+            cmake_args: ""
+            experimental: false
+
+          - name: ubuntu-gcc14
+            os: ubuntu-24.04
+            cmake_args: "-DCMAKE_CXX_COMPILER=g++-14"
+            experimental: false
+
+          # Same as your vs2022-clang preset: MSVC's standard library,
+          # Clang's compiler. Informational until it's known to pass.
+          - name: windows-clangcl
+            os: windows-2025
+            cmake_args: "-T ClangCL"
+            experimental: true
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Make sure GCC 14 is installed
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v g++-14 > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y g++-14
+          fi
+          g++-14 --version
+
+      # No -G: on Windows CMake picks the newest Visual Studio on the runner,
+      # on Linux it uses Makefiles. CMAKE_BUILD_TYPE matters only on Linux
+      # (Visual Studio is multi-config and uses --config / -C below instead).
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DUNICODE_BRIDGE_ENABLE_TESTS=ON
+          -DUNICODE_BRIDGE_ENABLE_EXAMPLES=ON
+          -DUNICODE_BRIDGE_ENABLE_DOCS=OFF
+          ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build build --config Debug --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Debug --output-on-failure
