@@ -16,7 +16,10 @@ if(NOT DEFINED UNICODE_BRIDGE_DOCS_INCLUDED)
   set(DOXYGEN_USE_MDFILE_AS_MAINPAGE ${PROJECT_SOURCE_DIR}/README.md)
   set(DOXYGEN_GENERATE_HTML YES)
   set(DOXYGEN_GENERATE_LATEX NO)
-
+  # Will ensure that warnings (e.g. unwritten docs for functions) cause a build failure.
+  set(DOXYGEN_WARN_AS_ERROR FAIL_ON_WARNINGS)
+  # If a parameter is missing, emit a warning.
+  set(DOXYGEN_WARN_NO_PARAMDOC YES)
   # The internal namespace is not part of the documented API.
   set(DOXYGEN_EXCLUDE_SYMBOLS "unicode_bridge::internal")
 
@@ -39,7 +42,6 @@ if(NOT DEFINED UNICODE_BRIDGE_DOCS_INCLUDED)
   # Report what is missing documentation; set WARN_AS_ERROR to YES to make
   # the docs target fail on it.
   set(DOXYGEN_WARN_IF_UNDOCUMENTED YES)
-  set(DOXYGEN_WARN_AS_ERROR NO)
 
   # A target of its own, not part of ALL: build it when you want the docs.
   doxygen_add_docs(unicode_bridge_docs

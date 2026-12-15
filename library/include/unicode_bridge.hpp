@@ -17,10 +17,20 @@
 // For std::memcpy
 #include <cstring>
 
+/**
+ * @file
+ * @brief unicode_bridge: a header-only C++23 library for Unicode conversion and
+ * validation.
+ */
+
 // ---- Macros ----
 
-// Macro definitions for namespaces.
+/*!
+ * @brief Macro for name of unicode_bridge's main namespace.
+ */
 #define UNICODE_BRIDGE_NAMESPACE          unicode_bridge
+ /// @cond
+// Private macros.
 #define UNICODE_BRIDGE_NAMESPACE_INTERNAL internal
 #define UNICODE_BRIDGE_NS_BEGIN        \
     namespace UNICODE_BRIDGE_NAMESPACE \
@@ -38,8 +48,11 @@
             dependent_false<type_arg>,                                  \
         msg_arg                                                         \
     );
-
-// Core namespace.
+/// @endcond
+/**
+ * @namespace unicode_bridge
+ * @brief The public API of unicode_bridge.
+ */
 UNICODE_BRIDGE_NS_BEGIN
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
@@ -932,6 +945,8 @@ public:
      * @brief Constructor.
      * @param character_index_arg Sets _character_index.
      * @param basic_unicode_error_arg Sets _basic_unicode_error.
+     * @param partial_output_size_arg The number of characters written to the
+     * output before failure.
      */
     constexpr unicode_conversion_error(
         const std::size_t                 character_index_arg,
@@ -973,7 +988,7 @@ public:
      * This variant is used when the original input string is known.
      *
      * @tparam CharT The type of the input string.
-     * @param string_arg The original input string.
+     * @param str_arg The original input string.
      * @return A std::u8string representing the error.
      */
     template <typename ArgType>
@@ -984,14 +999,14 @@ public:
     constexpr std::u8string
         message(ArgType str_arg) const noexcept;
     /*!
-     * @brief Creates error message.
+     * @brief Builds and returns a string representing this error.
      *
-     * This variant is used when the original input string is known, and it was
-     * a character not a string.
+     * It is assumed the argument representins the character originally used to
+     * create the error.
      *
      * @tparam CharT The type of the input character.
-     * @param string_arg The original input character.
-     * @return A std::u8string representing the error.
+     * @param char_arg The original input character used to create the error.
+     * @return A string representing the error.
      */
     template <typename CharT>
     requires char_type_is_unicode_c<CharT>
@@ -1057,12 +1072,17 @@ public:
     /*!
      * @brief Creates and returns the error message for this error.
      *
-     * @param str_arg The string that originally created the error. Used to
-     * create the output message.
+     * @param complete_string_arg The string that originally created the error.
+     * Used to create the output message.
      * @return A string representing the error.
      */
     constexpr std::u8string
         message(const std::string_view complete_string_arg) const;
+    /*!
+     * @brief Creates and returns a message representing this error.
+     * @param char_arg The character which created this error.
+     * @return A string representing this error.
+     */
     constexpr std::u8string
         message(const char char_arg) const;
     /*!
@@ -1174,10 +1194,15 @@ public:
     constexpr std::u8string
         message() const;
     /*!
-     * @brief Creates error message for the object.
+     * @brief Builds and returns a string representing this error.
      *
-     * This variant is used when the original input string is known.
+     * It takes a tempalted argument parameter, which it is assumed is the
+     * original object which created the error message. It is used to build the
+     * returned string.
      *
+     * @tparam ArgType The type of the argument parameter. Convertable to a
+     * string.
+     * @param str_arg The string argument parameter.
      * @return A std::u8string representing the error.
      */
     template <typename ArgType>
@@ -1187,6 +1212,16 @@ public:
                  std::basic_string_view<char_type_of_t<ArgType>>>
     constexpr std::u8string
         message(ArgType str_arg) const;
+    /*!
+     * @brief Builds and returns a string representing this object.
+     *
+     * The string is built using the character input char_arg. It is assumed
+     * char_arg was the original character which created the error.
+     *
+     * @tparam CharT The type of the input character.
+     * @param char_arg The input character.
+     * @return A string representing the error.
+     */
     template <typename CharT>
     requires char_type_is_unicode_c<CharT>
     constexpr std::u8string
@@ -1434,32 +1469,74 @@ public:
         message() const;
 };
 
+/*!
+ * @brief Represents an error found when converting a formatted Unicode string
+ * to a Unicode string.
+ */
 struct from_formatted_string_error
 {
 public:
     // ---- Friend types ----
     friend struct UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         from_formatted_string_error_factory;
+    /*!
+     * @brief Enum representing the different errors in
+     * from_formatted_string_error.
+     */
     enum class error_code
     {
+        //! An invalid Unicode character was found.
         invalid_unicode_char,
+        //! An invalid ASCII character was found.
         ascii_out_of_range,
+        //! An escape character was found in the formatted string, but the
+        //! Unicode character that should have followed it could not be
+        //! extracted.
         escape_char_then_unable_to_extract_unicode,
+        //! An escape character was found, then the end of input was
+        //! encountered.
         escape_char_then_end_of_input,
+        //! A '\' was used to form the start of an escape character, but what
+        //! followed was not one of the recognised escape characters.
         unrecognised_escape_char,
+        //! A set number of hex digits were expected, but the end of the input
+        //! was found.
         reading_hex_end_of_input_found,
+        //! While reading hex digits, invalid Unicode was found.
         reading_hex_unable_to_extract_unicode,
+        //! After an escape character and an identifier for a set-sized hex
+        //! sequence was found, not all the set number of characters were hex.
         invalid_hex_digit,
+        //! After an escape character and characters representing a unicode
+        //! character were processed, the resulting character was invalid
+        //! Unicode.
         invalid_unicode_after_conversion,
+        //! The end of the input was found before any characters could be
+        //! processed.
         end_of_input
     };
 private:
-    error_code                 _code;
+    //! The enum representing the error.
+    error_code _code;
+    //! A structure representing the error's values.
     forward_scan_unicode_error _forward_scan_error;
+    //! The numeric values associated with the error.
     std::array<std::size_t, 3> _numeric_values;
-    std::string                _string;
-    char32_t                   _char32;
-    character_type_enum        _character_output_type;
+    //! A string representing the error's ASCII values.
+    std::string _string;
+    //! A UTF32 character represnting the error's values.
+    char32_t _char32;
+    //! The output character type.
+    character_type_enum _character_output_type;
+    /*!
+     * @brief Constructor for the error.
+     * @param code_arg The error code.
+     * @param forward_scan_error_arg The forward_scan argument.
+     * @param string_arg The ASCII characters.
+     * @param numeric_values_arg The array of size_t values.
+     * @param char32_arg The UTF32 character.
+     * @param character_output_type_arg The output tyep.
+     */
     constexpr from_formatted_string_error(
         error_code                        code_arg,
         const forward_scan_unicode_error& forward_scan_error_arg,
@@ -1468,6 +1545,17 @@ private:
         const char32_t                    char32_arg,
         const character_type_enum         character_output_type_arg
     ) noexcept;
+    /*!
+     * @brief Internal message creation function.
+     *
+     * Uses generics to have one source where the error is built.
+     *
+     * @tparam ArgType The ArgType that denotes how the string is read. See
+     * is_arg_type_c.
+     * @tparam String_Type The string type used to build the error message.
+     * @param string_type_arg The string used to buidl the error message.
+     * @return A string representing this object.
+     */
     template <typename ArgType, typename String_Type>
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
                  is_complete_unicode_string_arg_type_c<String_Type>
@@ -1475,25 +1563,76 @@ private:
     constexpr std::u8string
         message_internal(const String_Type& string_type_arg) const;
 public:
+    /*!
+     * @brief Returns the object's error code.
+     * @return The object's error_code.
+     */
     constexpr error_code
         code() const noexcept;
+    /*!
+     * @brief Returns a cref of the object's forward_scan_unicode_error.
+     * @return A cref to the object's forward_scan_unicode_error.
+     */
     constexpr const forward_scan_unicode_error&
         get_forward_scan_error() const noexcept;
+    /*!
+     * @brief Returns a cref to the object's internal numeric array.
+     * @return A cref to the object's numeric array.
+     */
     constexpr const std::array<std::size_t, 3>&
         numeric_values() const noexcept;
+    /*!
+     * @brief Returns a string_view to the object's ASCII string.
+     * @return A string_view to the object's ASCII string.
+     */
     constexpr const std::string_view
         string() const noexcept;
+    /*!
+     * @brief Returns the object's UTF-32 character.
+     * @return The object's UTF-32 character.
+     */
     constexpr char32_t
         char32() const noexcept;
+    /*!
+     * @brief Returns the object's input character type.
+     * @return The object's input character type.
+     */
     constexpr character_type_enum
         input_character_type() const noexcept;
+    /*!
+     * @brief Builds and returns a string representing this error.
+     *
+     * The string is built using a pair of iterators which it is assumed
+     * represent the original string that created the error.
+     *
+     * @tparam ItteratorType The type of the iterator arguments.
+     * @param itt_begin_arg The iterator representing the beginning of the
+     * string.
+     * @param itt_end_arg The iterator representing the end of the string.
+     * @return A string representing the error.
+     */
     template <typename ItteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<ItteratorType>::value_type>
     constexpr std::u8string
         message(ItteratorType itt_begin_arg, ItteratorType itt_end_arg) const;
+    /*!
+     * @brief Builds and returns a string representing this error.
+     *
+     * @return A string representing the error.
+     */
     constexpr std::u8string
         message() const;
+    /*!
+     * @brief Builds and returns a string representing this error.
+     *
+     * The string is built using a string argument which it is assumed
+     * represents the original string that created the error.
+     * @tparam ArgType The type of string argument, which it is assumed can be
+     * converted to a string_view.
+     * @param str_arg The string that created the error.
+     * @return A string representing the error.
+     */
     template <typename ArgType>
     requires char_type_is_unicode_c<char_type_of_t<ArgType>>
              && std::convertible_to<
@@ -1501,6 +1640,15 @@ public:
                  std::basic_string_view<char_type_of_t<ArgType>>>
     constexpr std::u8string
         message(ArgType str_arg) const;
+    /*!
+     * @brief Builds and returns a string representing this error.
+     *
+     * The string is built using a character argument which it is assumed
+     * represents the original character that created the error.
+     * @tparam CharT The type of the character argument.
+     * @param char_arg The character argument.
+     * @return A string representing the error.
+     */
     template <typename CharT>
     requires char_type_is_unicode_c<CharT>
     constexpr std::u8string
@@ -1548,10 +1696,10 @@ public:
         error() const noexcept;
 };
 
+// Forward declarations.
 template <typename CharT>
 requires char_type_is_unicode_c<CharT>
 struct unicode_print;
-
 template <typename CharT>
 requires char_type_is_unicode_c<CharT>
 std::ostream&
@@ -1588,6 +1736,12 @@ std::ostream&
  * argument given. If the original std::basic_string used to initialise it goes
  * out of scope, it then has undefined behaviour.
  *
+ * Deduction guides means the template argument can be omitted.
+ *
+ * @code
+ * std::cout << unicode_print(u"hello");   // unicode_print<char16_t>
+ * @endcode
+ *
  * @tparam CharT Internal Unicode character type.
  */
 template <typename CharT>
@@ -1595,20 +1749,52 @@ requires char_type_is_unicode_c<CharT>
 struct unicode_print
 {
 private:
+    //! The string_view pointing to the original string.
     std::basic_string_view<CharT> _str;
+    /*!
+     * @brief Writes the object's string_view to out, an output iterator.
+     *
+     * No matter what the input type, it is converted to UTF-32, then emitted to
+     * the back_iterator's character type. Any invalid characters encountered
+     * are converted to U+FFFD. If back_iterator's character type is char, the
+     * string is reinterpted from UTF-8 to char.
+     *
+     * @tparam OutChar The character type of the output iterator.
+     * @tparam Out The output iterator's type.
+     * @param out_arg The output iterator.
+     * @return Returns the output iterator out_arg.
+     */
     template <typename OutChar, typename Out>
     requires (std::same_as<OutChar, char> || std::same_as<OutChar, wchar_t>)
              && std::output_iterator<Out, OutChar>
     constexpr Out
         write_to(Out out_arg) const;
 public:
+    /*!
+     * @brief Constructor.
+     * @param str_arg The string that the object represents.
+     */
     constexpr explicit unicode_print(const std::basic_string_view<CharT> str_arg
     ) noexcept;
+    /*!
+     * @brief Converts the object's internal Unicode string to a string.
+     *
+     * See write_to concerning how the different Unicode character types are
+     * converted.
+     *
+     * @return A string representing the Unicode string the object points to.
+     */
     constexpr std::string
         str() const;
+    /*!
+     * @brief Streaming operator for unicode_print.
+     * @param ostream_arg The stream the output is sent to.
+     * @param up_print_arg The object that holds the string to be printed.
+     * @return A reference to the input parameter ostream_arg.
+     */
     friend std::ostream& operator<< <CharT>(
         std::ostream&        ostream_arg,
-        const unicode_print& u_print_arg
+        const unicode_print& up_print_arg
     );
 };
 
@@ -2765,17 +2951,49 @@ requires is_char_type_c<CharT>
 constexpr bool
     is_whitespace(const CharT char_arg) noexcept;
 
+/*!
+ * @brief Represents a "focused" part of a string.
+ *
+ * This focus is a substring of the full string, of a fixed size. On either side
+ * of it are those characters surrounding the focus. These are represented by
+ * the left/central/right parts.
+ *
+ * Two bools denote whether the left/right parts are at the start/end of the
+ * original string.
+ *
+ * For example, the original string could be "abcdefghi", and a focus could be
+ * "de", with the left and right parts being "bc" and "fg", respectively.
+ */
 struct focused_string_info
 {
-    bool        left_had_more_input;
+    //! Whether the string on the left of the focus had more input, or whether
+    //! it was at the start of the string.
+    bool left_had_more_input;
+    //! Where the string on the left of the focus begins.
     std::size_t left_begin_str;
+    //! The size of the string on the left of the focus.
     std::size_t left_str_size;
+    //! Where the focus string begins.
     std::size_t central_begin_str;
+    //! The size of the focus string.
     std::size_t central_str_size;
+    //! Where the string ont he right of the focus begins.
     std::size_t right_begin_str;
+    //! The size of the string on the right of the focus.
     std::size_t right_str_size;
-    bool        right_had_more_input;
-
+    //! Whether the string on the right of the focus had more input, or whether
+    //! it was at the end of the string.
+    bool right_had_more_input;
+    /*!
+     * @brief Creates a stuple of the focused string, build from the input
+     * str_arg.
+     * @tparam Char The character type of the input and output string.
+     * @param str_arg The original string which the focus is built from.
+     * @return Tuple; first two elements are whether the strings on the left and
+     * right of the focus are at the end of the original string. The final
+     * element is a string_view representing the focused string, together with
+     * the string on its left and right.
+     */
     template <typename Char>
     constexpr std::tuple<bool, bool, std::basic_string_view<Char>>
         make_focused_string(const std::basic_string_view<Char> str_arg);
@@ -5230,12 +5448,13 @@ constexpr Out
         {
             if (auto cp = next_char32_and_increment_iterator_no_error(it, end))
             {
-                emit(*cp);
+                emit(cp.value());
             }
             else
             {
                 emit(U'\uFFFD');
-                ++it; // the decoder doesn't advance on failure
+                ++it; // next_char32_and_increment_iterator_no_error doesn't
+                      // advance on failure
             }
         }
         return out_arg;
@@ -9875,3 +10094,9 @@ constexpr std::u8string_view
 
 UNICODE_BRIDGE_INTERNAL_NS_END
 UNICODE_BRIDGE_NS_END
+
+#undef UNICODE_BRIDGE_NAMESPACE_INTERNAL
+#undef UNICODE_BRIDGE_NS_BEGIN
+#undef UNICODE_BRIDGE_NS_END
+#undef UNICODE_BRIDGE_INTERNAL_NS_BEGIN
+#undef UNICODE_BRIDGE_INTERNAL_NS_END
