@@ -124,9 +124,14 @@
   ],
   "testPresets": [
   {
-    "name": "wsl-gcc14",
-    "configurePreset": "wsl-gcc14",
+    "name": "test-base",
+    "hidden": true,
     "output": { "outputOnFailure": true }
-  }
+  },
+  { "name": "vs2022-msvc-debug",  "inherits": "test-base", "configurePreset": "vs2022-msvc",  "configuration": "Debug" },
+  { "name": "vs2022-clang-debug", "inherits": "test-base", "configurePreset": "vs2022-clang", "configuration": "Debug" },
+  { "name": "vs2026-msvc-debug",  "inherits": "test-base", "configurePreset": "vs2026-msvc",  "configuration": "Debug" },
+  { "name": "vs2026-clang-debug", "inherits": "test-base", "configurePreset": "vs2026-clang", "configuration": "Debug" },
+  { "name": "wsl-gcc14",          "inherits": "test-base", "configurePreset": "wsl-gcc14" }
 ]
 }
