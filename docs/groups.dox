@@ -1,0 +1,373 @@
+/**
+ * @defgroup to_ascii Unicode to ASCII conversion
+ * @brief Convert Unicode strings and characters to ASCII `std::string`s.
+ *
+ * Every function in this group takes either a Unicode string or a single
+ * Unicode character:
+ * - a string is any type convertible to `std::basic_string_view<CharT>`, where
+ *   `CharT` is a Unicode character type (`char8_t`, `char16_t`, `char32_t` or
+ *   `wchar_t`), such as `std::u8string`, `std::u16string_view` or a string
+ *   literal;
+ * - a character is a single value of one of those character types.
+ *
+ * Conversion fails if the input is not valid Unicode, or if any character is
+ * outside the ASCII range (above U+007F). Either way, the error records the
+ * position of the problem and how many characters had been converted before
+ * it; see unicode_to_ascii_error.
+ *
+ * The single-character overloads return a `std::string` rather than a `char`,
+ * to mirror the string overloads; on success it contains exactly one character.
+ *
+ * The variants differ only in how they return the result and report failure:
+ *
+ * | Function | On success | On failure |
+ * |----------|------------|------------|
+ * | convert_unicode_to_ascii() | the string (in a `std::expected`) | a unicode_to_ascii_error (in the `std::expected`) |
+ * | convert_unicode_to_ascii_append() | result appended; returns `std::nullopt` | partial result appended; returns a unicode_to_ascii_error |
+ * | convert_unicode_to_ascii_no_error() | the string (in a `std::optional`) | `std::nullopt` |
+ * | convert_unicode_to_ascii_append_no_error() | result appended; returns `std::nullopt` | partial result appended; returns the number of characters appended before the failure |
+ * | convert_unicode_to_ascii_with_exception() | the string | throws unicode_bridge_exception<unicode_to_ascii_error> |
+ * | convert_unicode_to_ascii_append_with_exception() | result appended | partial result appended; throws unicode_bridge_exception<unicode_to_ascii_error> |
+ *
+ * The `_append` variants append to an existing `std::string` instead of
+ * returning a new one. If conversion fails part way through, the characters
+ * converted before the failure have already been appended.
+ */
+
+/**
+ * @defgroup from_ascii ASCII to Unicode conversion
+ * @brief Convert ASCII strings and characters to Unicode `std::basic_string`s.
+ *
+ * Every function in this group takes either an ASCII string or a single
+ * `char`:
+ * - a string is any type convertible to `std::string_view`, such as
+ *   `std::string` or a string literal;
+ * - a character is a single `char`.
+ *
+ * The output character type is given by the first template argument,
+ * `OutputChar`, which must be a Unicode character type (`char8_t`, `char16_t`,
+ * `char32_t` or `wchar_t`); for example
+ * `convert_ascii_to_unicode<char16_t>("abc")`.
+ *
+ * Conversion fails if any character is outside the ASCII range (above
+ * U+007F). The error records where the problem was and how many characters
+ * had been converted before it; see ascii_to_unicode_error.
+ *
+ * The single-character overloads return a string rather than a single
+ * character, to mirror the string overloads; on success it contains exactly
+ * one character.
+ *
+ * The variants differ only in how they return the result and report failure:
+ *
+ * | Function | On success | On failure |
+ * |----------|------------|------------|
+ * | convert_ascii_to_unicode() | the string (in a `std::expected`) | an ascii_to_unicode_error (in the `std::expected`) |
+ * | convert_ascii_to_unicode_append() | result appended; returns `std::nullopt` | partial result appended; returns an ascii_to_unicode_error |
+ * | convert_ascii_to_unicode_no_error() | the string (in a `std::optional`) | `std::nullopt` |
+ * | convert_ascii_to_unicode_append_no_error() | result appended; returns `std::nullopt` | partial result appended; returns the number of characters appended before the failure |
+ * | convert_ascii_to_unicode_with_exception() | the string | throws unicode_bridge_exception<ascii_to_unicode_error> |
+ * | convert_ascii_to_unicode_append_with_exception() | result appended | partial result appended; throws unicode_bridge_exception<ascii_to_unicode_error> |
+ *
+ * The `_append` variants append to an existing `std::basic_string<OutputChar>`
+ * instead of returning a new one. If conversion fails part way through, the
+ * characters converted before the failure have already been appended.
+ */
+
+/**
+ * @defgroup conversion Unicode to Unicode conversion
+ * @brief Convert Unicode strings and characters between UTF-8, UTF-16 and
+ * UTF-32.
+ *
+ * Every function in this group takes either a Unicode string or a single
+ * Unicode character:
+ * - a string is any type convertible to `std::basic_string_view<CharT>`, where
+ *   `CharT` is a Unicode character type (`char8_t`, `char16_t`, `char32_t` or
+ *   `wchar_t`), such as `std::u8string`, `std::u16string_view` or a string
+ *   literal;
+ * - a character is a single value of one of those character types.
+ *
+ * The output character type is given by the first template argument,
+ * `OutputChar`, which must also be a Unicode character type; for example
+ * `unicode_conversion<char16_t>(u8"abc")`. The input and output types may be
+ * the same, in which case the input is validated and copied.
+ *
+ * Conversion fails if the input is not valid Unicode. The error records where
+ * the problem was and how many characters had been converted before it; see
+ * unicode_conversion_error.
+ *
+ * The single-character overloads succeed only if that one character is a
+ * complete, valid code point on its own. This rules out many `char8_t` and
+ * `char16_t` values: any UTF-8 lead or continuation byte (U+0080 and above
+ * need more than one byte), and any UTF-16 surrogate. They return a string
+ * rather than a single character, because the result may need more than one
+ * code unit (for example U+1F600 as `char16_t` is a surrogate pair).
+ *
+ * The variants differ only in how they return the result and report failure:
+ *
+ * | Function | On success | On failure |
+ * |----------|------------|------------|
+ * | unicode_conversion() | the string (in a `std::expected`) | a unicode_conversion_error (in the `std::expected`) |
+ * | unicode_conversion_append() | result appended; returns `std::nullopt` | partial result appended; returns a unicode_conversion_error |
+ * | unicode_conversion_no_error() | the string (in a `std::optional`) | `std::nullopt` |
+ * | unicode_conversion_append_no_error() | result appended; returns `std::nullopt` | partial result appended; returns the number of code units appended before the failure |
+ * | unicode_conversion_with_exception() | the string | throws unicode_bridge_exception<unicode_conversion_error> |
+ * | unicode_conversion_append_with_exception() | result appended | partial result appended; throws unicode_bridge_exception<unicode_conversion_error> |
+ *
+ * The `_append` variants append to an existing `std::basic_string<OutputChar>`
+ * instead of returning a new one. If conversion fails part way through, the
+ * characters converted before the failure have already been appended.
+ */
+
+/**
+ * @defgroup validation Validation
+ * @brief Check whether strings and characters are valid Unicode or ASCII.
+ *
+ * The Unicode functions take either a Unicode string or a single Unicode
+ * character:
+ * - a string is any type convertible to `std::basic_string_view<CharT>`, where
+ *   `CharT` is a Unicode character type (`char8_t`, `char16_t`, `char32_t` or
+ *   `wchar_t`);
+ * - a character is a single value of one of those character types.
+ *
+ * A string is valid Unicode if it is well-formed in the encoding of its
+ * character type: UTF-8 for `char8_t`, UTF-16 for `char16_t`, UTF-32 for
+ * `char32_t`, and UTF-16 or UTF-32 for `wchar_t`, depending on its size. In
+ * particular it contains no unpaired surrogates and nothing above U+10FFFF.
+ *
+ * A single character is valid Unicode only if it is a complete code point on
+ * its own. Any `char8_t` from 0x80 up, and any `char16_t` surrogate, is
+ * therefore invalid as a single character, even though it can be part of a
+ * valid string.
+ *
+ * The ASCII functions accept any character type, including `char` and
+ * `wchar_t`. A character is valid ASCII if its value is in the range
+ * 0x00 to 0x7F; for a signed `char`, negative values are not ASCII.
+ */
+
+/**
+ * @defgroup utilities Utilities
+ * @brief Helper functions for working with Unicode strings.
+ */
+
+/**
+ * @defgroup next_char32 Reading the next code point
+ * @brief Decode one code point at a time from a range of Unicode code units.
+ *
+ * Every function in this group takes two iterators: the current position
+ * (`iterator_arg`) and the end of the range (`itt_end_arg`). The iterator's
+ * value type must be a Unicode character type (`char8_t`, `char16_t`,
+ * `char32_t` or `wchar_t`), and the range is decoded in that type's encoding.
+ *
+ * Each call decodes the single code point starting at `iterator_arg`, which
+ * may take more than one code unit (up to 4 in UTF-8, 2 in UTF-16). It never
+ * reads at or past `itt_end_arg`.
+ *
+ * Decoding fails if the code units starting at `iterator_arg` are not a valid
+ * code point, including when the range ends part way through one, or if
+ * `iterator_arg` is already equal to `itt_end_arg`. See next_char32_error.
+ *
+ * There are two forms:
+ * - the plain form returns the code point together with the number of code
+ *   units it took, and leaves the iterator alone;
+ * - the `_and_increment_iterator` form returns just the code point and, on
+ *   success, advances `iterator_arg` past it. On failure `iterator_arg` is not
+ *   changed.
+ *
+ * Each form has three variants for reporting failure:
+ *
+ * | Function | On success | On failure |
+ * |----------|------------|------------|
+ * | next_char32() | code point and code-unit count (in a `std::expected`) | a next_char32_error (in the `std::expected`) |
+ * | next_char32_no_error() | code point and code-unit count (in a `std::optional`) | `std::nullopt` |
+ * | next_char32_with_exception() | code point and code-unit count | throws unicode_bridge_exception<next_char32_error> |
+ * | next_char32_and_increment_iterator() | code point (in a `std::expected`); iterator advanced | a next_char32_error (in the `std::expected`) |
+ * | next_char32_and_increment_iterator_no_error() | code point (in a `std::optional`); iterator advanced | `std::nullopt` |
+ * | next_char32_and_increment_iterator_with_exception() | code point; iterator advanced | throws unicode_bridge_exception<next_char32_error> |
+ */
+
+/**
+ * @defgroup prev_char32 Reading the previous code point
+ * @brief Decode one code point at a time, backwards, from a range of Unicode
+ * code units.
+ *
+ * Every function in this group takes two iterators: the current position
+ * (`iterator_arg`) and the start of the range (`itt_start_arg`). The
+ * iterator's value type must be a Unicode character type (`char8_t`,
+ * `char16_t`, `char32_t` or `wchar_t`), and the range is decoded in that
+ * type's encoding.
+ *
+ * Each call decodes the single code point that ends just before
+ * `iterator_arg`, which may take more than one code unit (up to 4 in UTF-8, 2
+ * in UTF-16). `iterator_arg` itself is not read, so to read the last code
+ * point of a string `s`, pass `std::end(s)` and `std::begin(s)`. It never
+ * reads before `itt_start_arg`.
+ *
+ * Decoding fails if the code units ending just before `iterator_arg` are not a
+ * valid code point, including when the range starts part way through one, or
+ * if `iterator_arg` is already equal to `itt_start_arg`. See
+ * prev_char32_error.
+ *
+ * There are two forms:
+ * - the plain form returns the code point together with the number of code
+ *   units it took, and leaves the iterator alone;
+ * - the `_and_decrement_iterator` form returns just the code point and, on
+ *   success, moves `iterator_arg` back to the code point's first code unit, so
+ *   that repeated calls walk backwards through the range. On failure
+ *   `iterator_arg` is not changed.
+ *
+ * Each form has three variants for reporting failure:
+ *
+ * | Function | On success | On failure |
+ * |----------|------------|------------|
+ * | prev_char32() | code point and code-unit count (in a `std::expected`) | a prev_char32_error (in the `std::expected`) |
+ * | prev_char32_no_error() | code point and code-unit count (in a `std::optional`) | `std::nullopt` |
+ * | prev_char32_with_exception() | code point and code-unit count | throws unicode_bridge_exception<prev_char32_error> |
+ * | prev_char32_and_decrement_iterator() | code point (in a `std::expected`); iterator moved back | a prev_char32_error (in the `std::expected`) |
+ * | prev_char32_and_decrement_iterator_no_error() | code point (in a `std::optional`); iterator moved back | `std::nullopt` |
+ * | prev_char32_and_decrement_iterator_with_exception() | code point; iterator moved back | throws unicode_bridge_exception<prev_char32_error> |
+ */
+
+/**
+ * @defgroup formatting Formatted strings
+ * @brief Convert strings to and from a printable form, with escape sequences
+ * for characters that are invisible or hard to tell apart.
+ *
+ * ## Formatting a string
+ *
+ * to_formatted_unicode_string() turns any string or character into a
+ * printable string, in the style of a C++ string literal. It never fails.
+ *
+ * The input can be a string of any character type (`char`, `wchar_t`,
+ * `char8_t`, `char16_t` or `char32_t`), or a single character of one of those
+ * types. The output character type is given by the first template argument,
+ * `OutputChar`, which can also be any character type; for example
+ * `to_formatted_unicode_string<char8_t>(u"tab\there")`.
+ *
+ * How the input is read depends on its character type:
+ * - `char` input is read one byte at a time, and each byte is treated as a
+ *   value from 0x00 to 0xFF. It is not decoded as UTF-8, so every byte above
+ *   0x7F is printed as a hex escape.
+ * - Input of any other type is decoded as Unicode (UTF-8, UTF-16 or UTF-32,
+ *   with `wchar_t` taken as UTF-16 or UTF-32 by its size), one code point at a
+ *   time. A code unit that cannot be decoded is printed as a hex escape on its
+ *   own, and formatting carries on from the next code unit.
+ *
+ * Each character is then printed using the first of these rules that applies:
+ *
+ * 1. These characters are printed as their C++ escape sequence:
+ *
+ *    | Character | Printed as |
+ *    |-----------|------------|
+ *    | 0x00 | `\0` |
+ *    | 0x07 | `\a` |
+ *    | 0x08 | `\b` |
+ *    | 0x09 | `\t` |
+ *    | 0x0A | `\n` |
+ *    | 0x0B | `\v` |
+ *    | 0x0C | `\f` |
+ *    | 0x0D | `\r` |
+ *    | 0x22 | `\"` |
+ *    | 0x27 | <code>\\'</code> |
+ *    | 0x5C | <code>\\\\</code> |
+ *
+ * 2. These characters are printed as hex escapes, because they are control
+ *    characters, or are invisible or easily mistaken for other characters:
+ *    - for `char` input: 0x00–0x1F and 0x7F–0xFF;
+ *    - for all other input: U+0000–U+001F, U+007F–U+00A0, U+00AD, U+061C,
+ *      U+1680, U+180E, U+2000–U+200F, U+2028–U+202F, U+205F, U+2060–U+2069,
+ *      U+3000, U+FEFF, U+FFF9–U+FFFB and U+FFFD.
+ * 3. If `OutputChar` is `char`, any other character above 0x7F is printed as
+ *    a hex escape.
+ * 4. Otherwise the character is printed unchanged, encoded as `OutputChar`.
+ *
+ * Hex escapes use upper-case digits:
+ * - for `char` input, always `\xHH`;
+ * - for all other input, the shortest form that fits the value: `\xHH` up to
+ *   0x7F, `\uHHHH` up to 0xFFFF, and `\UHHHHHHHH` above that. A code unit that
+ *   could not be decoded is printed using its own value, so a lone UTF-8 byte
+ *   is always `\xHH` and a lone UTF-16 surrogate is always `\uHHHH`.
+ *
+ * Passing a single character is the same as passing a one-character string,
+ * so a `char8_t` above 0x7F, or a lone surrogate, is printed as a hex escape.
+ *
+ * ## Parsing a formatted string
+ *
+ * from_formatted_unicode_string() and from_formatted_unicode_string_no_error()
+ * do the reverse: they read a string containing escape sequences and return
+ * the characters it describes. The output character type is given by the
+ * first template argument, `OutputChar`.
+ *
+ * @warning The input must be a Unicode string (`char8_t`, `char16_t`,
+ * `char32_t` or `wchar_t`). The constraints currently accept `char` input as
+ * well, but it fails to compile. Convert a `char` string first, for example
+ * with convert_ascii_to_unicode().
+ *
+ * The input is decoded as Unicode, one code point at a time. Each code point
+ * other than a backslash is copied to the output. A backslash starts an
+ * escape sequence:
+ * - <code>\\0</code>, <code>\\a</code>, <code>\\b</code>,
+ *   <code>\\t</code>, <code>\\n</code>, <code>\\v</code>,
+ *   <code>\\f</code>, <code>\\r</code>, <code>\\&quot;</code>,
+ *   <code>\\'</code> and <code>\\\\</code> give the character in the table
+ *   above. Only `\0` is recognised, not longer octal escapes: `\012` is
+ *   0x00 followed by "12".
+ * - `\xHH` (exactly 2 hex digits) appends a single code unit with that value,
+ *   not a code point. For example `\xC3\xA9` gives the UTF-8 bytes of "é"
+ *   when `OutputChar` is `char8_t`, but the two code units U+00C3 U+00A9 when
+ *   it is `char16_t`.
+ * - `\uHHHH` (exactly 4 hex digits) and `\UHHHHHHHH` (exactly 8) append that
+ *   code point, encoded as `OutputChar`.
+ *
+ * Hex digits may be upper or lower case. Anything after the digits is
+ * ordinary text, so `\x41B` is "AB".
+ *
+ * If `OutputChar` is `char`, the output must be ASCII: only `\x` hex escapes
+ * are allowed, and a code point above 0x7F in the input is an error.
+ *
+ * Parsing fails, with a from_formatted_string_error describing why and
+ * where, if:
+ * - the input is not valid Unicode;
+ * - a backslash is the last character of the input;
+ * - a backslash is followed by a character that does not start a known
+ *   escape sequence;
+ * - a hex escape has too few digits, or a character that is not a hex digit;
+ * - `OutputChar` is `char8_t` or `char16_t` and a `\u` or `\U` escape is
+ *   above U+10FFFF;
+ * - `OutputChar` is `char` and the input contains a code point above 0x7F.
+ *
+ * A `\u` escape with a surrogate value (U+D800–U+DFFF), or a `\U` escape
+ * above U+10FFFF when `OutputChar` is `char32_t` or a 32-bit `wchar_t`, is
+ * not rejected, so the output may not be valid Unicode. This is what lets a
+ * string formatted by to_formatted_unicode_string() be parsed back into the
+ * same character type unchanged, even where it was not valid Unicode.
+ *
+ * | Function | On success | On failure |
+ * |----------|------------|------------|
+ * | from_formatted_unicode_string() | the string (in a `std::expected`) | a from_formatted_string_error (in the `std::expected`) |
+ * | from_formatted_unicode_string_no_error() | the string (in a `std::optional`) | `std::nullopt` |
+ *
+ * Passing a single character is the same as passing a one-character string.
+ * As a lone backslash is an error, this only succeeds for a character that is
+ * not a backslash.
+ *
+ * ## Parsing one character at a time
+ *
+ * next_formatted_unicode_char() and next_formatted_unicode_char_no_error()
+ * parse a single item from a range of a formatted string: either one plain
+ * code point or one complete escape sequence, following the rules above. They
+ * take the current position (`iterator_arg`) and the end of the range
+ * (`itt_end_arg`), and return the parsed output together with an iterator just
+ * past the input that was consumed, ready for the next call.
+ *
+ * The output is usually one code point, encoded as `OutputChar` (so possibly
+ * several code units), but is a single code unit for a `\xHH` escape.
+ *
+ * Parsing fails for the same reasons as for a whole string, and also if
+ * `iterator_arg` is already equal to `itt_end_arg`. Positions in the error
+ * are counted from `iterator_arg`, not from the start of the whole string.
+ *
+ * | Function | On success | On failure |
+ * |----------|------------|------------|
+ * | next_formatted_unicode_char() | output and next iterator (in a `std::expected`) | a from_formatted_string_error (in the `std::expected`) |
+ * | next_formatted_unicode_char_no_error() | output and next iterator (in a `std::optional`) | `std::nullopt` |
+ */

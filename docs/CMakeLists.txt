@@ -47,6 +47,8 @@ if(NOT DEFINED UNICODE_BRIDGE_DOCS_INCLUDED)
   doxygen_add_docs(unicode_bridge_docs
     ${PROJECT_SOURCE_DIR}/library/include
     ${PROJECT_SOURCE_DIR}/README.md
+    ${PROJECT_SOURCE_DIR}/docs/design.dox
+    ${PROJECT_SOURCE_DIR}/docs/groups.dox
     COMMENT "Generating unicode_bridge documentation"
   )
 endif()

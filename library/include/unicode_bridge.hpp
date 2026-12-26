@@ -30,28 +30,55 @@
  */
 #define UNICODE_BRIDGE_NAMESPACE          unicode_bridge
 /// @cond
-// Private macros.
+/*!
+ * @brief Macro identifying the name of unicode_bridge's internal namespace.
+ */
 #define UNICODE_BRIDGE_NAMESPACE_INTERNAL internal
+/*!
+ * @brief Macro that opens unicode_bridge's main namespace.
+ */
 #define UNICODE_BRIDGE_NS_BEGIN        \
     namespace UNICODE_BRIDGE_NAMESPACE \
     {
+/*!
+ * @brief Macro that closes unicode_bridge's main namespace.
+ */
 #define UNICODE_BRIDGE_NS_END }
+/*!
+ * @brief Macro that opens unicode_bridge's internal namespace.
+ */
 #define UNICODE_BRIDGE_INTERNAL_NS_BEGIN        \
     namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL \
     {
+/*!
+ * @brief Macro that closes unicode_bridge's internal namespace.
+ */
 #define UNICODE_BRIDGE_INTERNAL_NS_END }
 
-// Macro for static assert.
+/*!
+ * @brief Macro used to call static_assert.
+ *
+ * Some compilers before C++23 would always compile a static_assert, even in if
+ * constexpr code where it should not be compiled. This macro uses
+ * dependent_false to ensure that its compilation is delayed.
+ *
+ * @param type_arg A template parameter used for dependent_false, to ensure
+ * its compilation is delayed.
+ * @param msg_arg The message the static_assert shows.
+ */
 #define UNICODE_BRIDGE_STATIC_ASSERT(type_arg, msg_arg)                 \
     static_assert(                                                      \
         ::UNICODE_BRIDGE_NAMESPACE::UNICODE_BRIDGE_NAMESPACE_INTERNAL:: \
             dependent_false<type_arg>,                                  \
         msg_arg                                                         \
-    );
+    )
 /// @endcond
 /**
  * @namespace unicode_bridge
  * @brief The public API of unicode_bridge.
+ *
+ * REWRITE
+ * CAN BE MOVED TO DOCS GROUP.DOX.
  */
 UNICODE_BRIDGE_NS_BEGIN
 
@@ -59,18 +86,34 @@ UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 // ---- Internal Concepts ----
 
 // Ideally these should be in the internal namespace much further down, however
-// as you cannot forward declare namespaces, and they are required for core
-// concepts, they are given here.
+// as you cannot forward declare concepts, and they are required for core,
+// exposed concepts, they are defined here.
 /*!
- * @brief Primary template used to obtain the underlying character type of some
- * string-like object.
+ * @brief A type trait to obtain the character type of some string-like type.
+ *
+ * Specializations provided for:
+ * -  character pointers (`const CharT*`, `CharT*`, giving `CharT`).
+ * -  types with a `value_type` type member (`std::basic_string`,
+ *    `std::basic_string_view`), giving that `value_type`.
+ *
+ * The primary template is empty (it has no `type` member), so
+ * char_type_of is ill-formed for unsupported types, and the concepts
+ * below are not satisfied. Use the alias char_type_of_t for
+ * convenience.
+ *
+ * Character arrays (`CharT[N]`) are supported through char_type_of_t, which
+ * decays its argument - so arrays become pointers.
+ *
+ * @tparam StringLike The string-like type to inspect.
  */
-template <typename CharT>
+template <typename StringLike>
 struct char_type_of;
 
 /*!
- * @brief Partial specialization of char_type_of for a string-like char-star
- * object.
+ * @brief Partial specialization of the type trait char_type_of for a
+ * character pointer.
+ *
+ * @tparam CharT The character type of the pointer.
  */
 template <typename CharT>
 struct char_type_of<CharT*>
@@ -79,8 +122,10 @@ struct char_type_of<CharT*>
 };
 
 /*!
- * @brief Partial specialization of char_type_of for a string-like const
- * char-star object.
+ * @brief Partial specialization of the type trait char_type_of for a
+ * const character pointer.
+ *
+ * @tparam CharT The character type of the pointer.
  */
 template <typename CharT>
 struct char_type_of<const CharT*>
@@ -89,38 +134,60 @@ struct char_type_of<const CharT*>
 };
 
 /*!
- * @brief Partial specialization of char_type_of for a string-like container
- * object, with an associated type T::value_type.
+ * @brief Partial specialization of the type trait char_type_of for an object
+ * with a `value_type` type member.
+ *
+ * @tparam StringLike The string-like type to inspect.
  */
-template <typename String_Type>
-requires requires { typename String_Type::value_type; }
-struct char_type_of<String_Type>
+template <typename StringLike>
+requires requires { typename StringLike::value_type; }
+struct char_type_of<StringLike>
 {
-    using type = typename String_Type::value_type;
+    using type = typename StringLike::value_type;
 };
+
+UNICODE_BRIDGE_INTERNAL_NS_END
+/*!
+ * @brief Alias for representing the character type of some
+ * string-like type.
+ *
+ * Decays its argument first, so references, top-level `const` and arrays are
+ * all handled correctly.
+ *
+ * @tparam StringLike The string-like type to inspect.
+ */
+template <typename StringLike>
+using char_type_of_t = typename UNICODE_BRIDGE_NAMESPACE_INTERNAL::char_type_of<
+    std::decay_t<StringLike>>::type;
+UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
 // ---- Empty structs used for concepts ----
 /*!
- * @brief Represents a string type argument.
+ * @brief Tag type that identifies the input as a whole string, so that the
+ * positions in error messages are given as code unit indexes (e.g. "the 3rd
+ * code unit").
  */
 struct string_arg
 {};
 
 /*!
- * @brief Represents a forward iterator argument.
+ * @brief Tag type that identifies the input as a forward iterator, so that
+ * error messages describe the error succeeding the current iterator position.
  */
 struct forward_iterator_arg
 {};
 
 /*!
- * @brief Represents a backward iterator argument.
+ * @brief Tag type that identifies the input as a backwards iterator, so that
+ * error messages describe the error preceding the current iterator position.
  */
 struct backward_iterator_arg
 {};
 
 /*!
- * @brief Concept to ensure that the template is one of the three argument types
- * described above.
+ * @brief Concept to recognise one of the three tag types string_arg,
+ * forward_iterator_arg or backward_iterator_arg.
+ * @tparam Arg_Type The type to check.
  */
 template <typename Arg_Type>
 concept is_arg_type_c = std::same_as<Arg_Type, string_arg>
@@ -131,46 +198,86 @@ UNICODE_BRIDGE_INTERNAL_NS_END
 // ---- Concepts ----
 
 /*!
- * @brief Used for recognising Unicode characters.
+ * @brief Concept that recognises the CharT argument as one of the four Unicode
+ * character types in C++ - char8_t, char16_t, char32_t or wchar_t.
+ *
+ * The standard does not require wchar_t to be a Unicode type, but this library
+ * assumes it is either UTF-16 or UTF-32.
+ *
+ * @tparam CharT The type parameter to check.
  */
 template <typename CharT>
 concept char_type_is_unicode_c
     = std::same_as<CharT, char8_t> || std::same_as<CharT, char16_t>
-      || std::same_as<CharT, char32_t> || std::same_as<wchar_t, CharT>;
+      || std::same_as<CharT, char32_t> || std::same_as<CharT, wchar_t>;
 /*!
- * @brief Used for recognising character types in C++ - both Unicode and ASCII.
+ * @brief Concept that recognises the CharT argument as one of the four Unicode
+ * character types in C++ - char8_t, char16_t, char32_t or wchar_t - or as the
+ * basic char type.
+ *
+ * @tparam CharT The type parameter to check.
  */
 template <typename CharT>
 concept is_char_type_c
     = char_type_is_unicode_c<CharT> || std::same_as<CharT, char>;
-/*!
- * @brief Alias template for representing the internal character type of some
- * string-like object.
- * @tparam String_Like_Type The string-like object type.
- */
-template <typename String_Like_Type>
-using char_type_of_t = typename UNICODE_BRIDGE_NAMESPACE_INTERNAL::char_type_of<
-    std::decay_t<String_Like_Type>>::type;
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
 // ---- Internal concepts ----
+/*!
+ * @brief A type trait to potentially obtain the character type of some type
+ * that represents a string.
+ *
+ * Specializations provided for:
+ * -  std::monostate. This represents the absence of a valid type.
+ * -  A pair of input iterators, representing some substring.
+ * -  A type that has a valid alias of char_type_of_t.
+ *
+ * The primary template is empty (it has no `type` member), so
+ * string_arg_char_type_t is ill-formed for unsupported types, and the concepts
+ * below are not satisfied. Use the alias string_arg_char_type_t for
+ * convenience.
+ *
+ * @tparam T The type to inspect.
+ */
 template <typename T>
 struct string_arg_char_type
 {};
 
+/*!
+ * @brief Explicit specialization of the type trait string_arg_char_type for a
+ * std::monostate.
+ *
+ * Represents the absence of a valid character type.
+ */
 template <>
 struct string_arg_char_type<std::monostate>
 {
     using type = void;
 };
 
-template <typename X>
-requires std::input_or_output_iterator<X>
-struct string_arg_char_type<std::pair<X, X>>
+/*!
+ * @brief Partial specialization of the type trait string_arg_char_type for
+ * std::pair of iterators.
+ *
+ * Uses std::iter_value_t to obtain the underlying character type.
+ *
+ * @tparam Itt The iterator type.
+ */
+template <typename Itt>
+requires std::input_iterator<Itt>
+struct string_arg_char_type<std::pair<Itt, Itt>>
 {
-    using type = std::iter_value_t<X>;
+    using type = std::iter_value_t<Itt>;
 };
 
+/*!
+ * @brief Partial specialization of the type trait string_arg_char_type for a
+ * type that satisfies char_type_of_t.
+ *
+ * Uses char_type_of_t to obtain the underlying character type.
+ *
+ * @tparam T The string-like type.
+ */
 template <typename T>
 requires requires { typename char_type_of_t<T>; }
 struct string_arg_char_type<T>
@@ -178,140 +285,180 @@ struct string_arg_char_type<T>
     using type = char_type_of_t<T>;
 };
 
+/*!
+ * @brief Alias for representing the optional character type of some type that
+ * represents a string.
+ *
+ * @tparam T The type to inspect.
+ */
 template <typename T>
 using string_arg_char_type_t = typename string_arg_char_type<T>::type;
 
+/*!
+ * @brief Concept that recognises the T argument as representing some string,
+ * whose internal character type is Unicode (see char_type_is_unicode_c).
+ *
+ * Also satisfied by std::monostate, which means no string is available (its
+ * character type is void).
+ *
+ * @tparam T The type parameter to check.
+ */
 template <typename T>
 concept is_complete_unicode_string_arg_type_c
     = requires { typename string_arg_char_type_t<T>; }
       && (std::same_as<string_arg_char_type_t<T>, void>
           || char_type_is_unicode_c<string_arg_char_type_t<T>>);
-
+/*!
+ * @brief Concept that recognises the T argument as representing some string,
+ * whose internal character type is char.
+ *
+ * Also satisfied by std::monostate, which means no string is available (its
+ * character type is void).
+ *
+ * @tparam T The type parameter to check.
+ */
 template <typename T>
 concept is_complete_ascii_string_arg_type_c
     = requires { typename string_arg_char_type_t<T>; }
       && (std::same_as<string_arg_char_type_t<T>, void>
           || std::same_as<string_arg_char_type_t<T>, char>);
 /*!
- * @brief Used to denote when a wchar_t is 16 bits.
+ * @brief Constant that is true when wchar_t is 16 bits.
  */
-constexpr bool wchar_is_16_bit = (sizeof(wchar_t) == 2);
+inline constexpr bool wchar_is_16_bit = (sizeof(wchar_t) == 2);
 /*!
- * @brief Used to denote when a wchar_t is 32 bits.
+ * @brief Constant that is true when wchar_t is 32 bits.
  */
-constexpr bool wchar_is_32_bit = (sizeof(wchar_t) == 4);
+inline constexpr bool wchar_is_32_bit = (sizeof(wchar_t) == 4);
+
 /*!
- * @brief This concept identifies a wchar_t type which is 2 bytes long - 16
- * bits.
+ * @brief Concept that recognises the CharT argument as a wchar_t that is
+ * exactly 16 bits long.
+ *
+ * @tparam CharT The type parameter to check.
  */
 template <typename CharT>
 concept is_wchar_and_16_bit_c = std::same_as<CharT, wchar_t> && wchar_is_16_bit;
 /*!
- * @brief This concept identifies a wchar_t type which is 4 bytes long - 32
- * bits.
+ * @brief Concept that recognises the CharT argument as a wchar_t that is
+ * exactly 32 bits long.
+ *
+ * @tparam CharT The type parameter to check.
  */
 template <typename CharT>
 concept is_wchar_and_32_bit_c = std::same_as<CharT, wchar_t> && wchar_is_32_bit;
 
+// TODO: All of these can be replaced with using char_underlying_type_t =
+// std::make_unsigned_t<std::remove_cvref_t<CharT>>;
 /*!
- * @brief Templated arbitrary type for identifying some ineteger type that a
- * character type can be converted to. Relies on specialisations.
- * @tparam T The templated type.
+ * @brief A type trait to obtain, for a character type, an unsigned integer type
+ * whose size is identical to it.
+ *
+ * Specializations provided for:
+ * -  char and char8_t, providing uint8_t.
+ * -  char16_t and wchar_t when 16 bits, providing uint16_t.
+ * -  char32_t and wchar_t when 32 bits, providing uint32_t.
+ *
+ * Static casting a character to this type before widening it or operating on
+ * it avoids sign extension when the character type is signed.
+ *
+ * The primary template is empty (it has no `type` member), so
+ * char_underlying_type_t is ill-formed for unsupported types. Use the alias
+ * char_underlying_type_t for convenience.
+ *
+ * @tparam CharT The character type to inspect.
  */
-template <typename T>
+template <typename CharT>
 struct char_underlying_type_object_t
-{
-    using type = void;
-};
+{};
 
 /*!
- * @brief Specalisation of type for identifying some ineteger type that a
- * character type can be converted to.
+ * @brief Explicit specialization of the type trait
+ * char_underlying_type_object_t for char.
  *
- * This is a specialisation for char.
- *
+ * `type` yields `std::uint8_t`.
  */
 template <>
 struct char_underlying_type_object_t<char>
 {
-    using type = uint8_t;
+    using type = std::uint8_t;
 };
 
 /*!
- * @brief Specalisation of type for identifying some ineteger type that a
- * character type can be converted to.
+ * @brief Explicit specialization of the type trait
+ * char_underlying_type_object_t for char8_t.
  *
- * This is a specialisation for char8_t.
- *
+ * `type` yields `std::uint8_t`.
  */
 template <>
 struct char_underlying_type_object_t<char8_t>
 {
-    using type = uint8_t;
+    using type = std::uint8_t;
 };
 
 /*!
- * @brief Specalisation of type for identifying some ineteger type that a
- * character type can be converted to.
+ * @brief Explicit specialization of the type trait
+ * char_underlying_type_object_t for char16_t.
  *
- * This is a specialisation for char16_t.
- *
+ * `type` yields `std::uint16_t`.
  */
 template <>
 struct char_underlying_type_object_t<char16_t>
 {
-    using type = uint16_t;
+    using type = std::uint16_t;
 };
 
 /*!
- * @brief Specalisation of type for identifying some ineteger type that a
- * character type can be converted to.
+ * @brief Explicit specialization of the type trait
+ * char_underlying_type_object_t for char32_t.
  *
- * This is a specialisation for char32_t.
- *
+ * `type` yields `std::uint32_t`.
  */
 template <>
 struct char_underlying_type_object_t<char32_t>
 {
-    using type = uint32_t;
+    using type = std::uint32_t;
 };
 
 /*!
- * @brief Specalisation of type for identifying some ineteger type that a
- * character type can be converted to.
+ * @brief Partial specialization of the type trait
+ * char_underlying_type_object_t for wchar_t on systems where it's exactly 16
+ * bits long.
  *
- * This is a specialisation for wchar_t on systems where wchar_t is 16 bits..
+ * `type` yields `std::uint16_t`.
  *
- * @tparam CharT The input parameter type.
- *
+ * @tparam CharT The type parameter to check.
  */
 template <typename CharT>
 requires is_wchar_and_16_bit_c<CharT>
 struct char_underlying_type_object_t<CharT>
 {
-    using type = uint16_t;
+    using type = std::uint16_t;
 };
 
 /*!
- * @brief Specalisation of type for identifying some ineteger type that a
- * character type can be converted to.
+ * @brief Partial specialization of the type trait
+ * char_underlying_type_object_t for wchar_t on systems where it's exactly 32
+ * bits long.
  *
- * This is a specialisation for wchar_t on systems where wchar_t is 32 bits..
+ * `type` yields `std::uint32_t`.
  *
- * @tparam T The input parameter type.
- *
+ * @tparam CharT The type parameter to check.
  */
 template <typename T>
 requires is_wchar_and_32_bit_c<T>
 struct char_underlying_type_object_t<T>
 {
-    using type = uint32_t;
+    using type = std::uint32_t;
 };
 
 /*!
- * @brief Type for referencing the underlying integer type that can represent a
- * character.
- * @tparam CharT The character type.
+ * @brief Alias for representing an unsigned integer representation of some
+ * character type.
+ *
+ * Using this, a static cast can be performed safely.
+ *
+ * @tparam CharT The character type to inspect.
  */
 template <typename CharT>
 using char_underlying_type_t =
@@ -335,38 +482,39 @@ struct next_char32_error_factory;
 struct from_formatted_string_error_factory;
 UNICODE_BRIDGE_INTERNAL_NS_END
 // ---- Type Synonyms ----
+// TODO: Remove these type synonyms.
 /*!
- * @brief Type synonym for the result type from next_char32 and related
+ * @brief Alias for the result type of next_char32 and related
  * functions.
- * @tparam T The result type.
+ * @tparam T The type of the value returned on success.
  */
 template <typename T>
 using next_char32_result = std::expected<T, next_char32_error>;
 /*!
- * @brief Type synonym for the result type from unicode_to_ascii and related
+ * @brief Alias for the result type of convert_unicode_to_ascii and related
  * functions.
- * @tparam T The result type.
+ * @tparam T The type of the value returned on success.
  */
 template <typename T>
 using unicode_to_ascii_result = std::expected<T, unicode_to_ascii_error>;
 /*!
- * @brief Type synonym for the result type from unicode_to_ascii and related
+ * @brief Alias for the result type of convert_ascii_to_unicode and related
  * functions.
- * @tparam T The result type.
+ * @tparam T The type of the value returned on success.
  */
 template <typename T>
 using ascii_to_unicode_result = std::expected<T, ascii_to_unicode_error>;
 /*!
- * @brief Type synonym for the result type from unicode_conversion and related
+ * @brief Alias for the result type of unicode_conversion and related
  * functions.
- * @tparam T The result type.
+ * @tparam T The type of the value returned on success.
  */
 template <typename T>
 using unicode_conversion_result = std::expected<T, unicode_conversion_error>;
 /*!
- * @brief Type synonym for the result type from prev_char32 and related
+ * @brief Alias for the result type of prev_char32 and related
  * functions.
- * @tparam T The result type.
+ * @tparam T The type of the value returned on success.
  */
 template <typename T>
 using prev_char32_result = std::expected<T, prev_char32_error>;
@@ -375,17 +523,36 @@ using prev_char32_result = std::expected<T, prev_char32_error>;
 // Requires the above forward declarations.
 
 /*!
- * @brief A concept to ensure that the error type is one of the exposed error
- * types from the public functions in unicode_bridge.
+ * @brief Concept that recognises the Error argument as one of the error types
+ * exposed by unicode_bridge.
+ *
+ * These are unicode_conversion_error, ascii_to_unicode_error,
+ * prev_char32_error, unicode_to_ascii_error and next_char32_error.
+ *
+ * It is used by unicode_bridge_exception to ensure that only these types
+ * can be used as its template parameter.
+ *
+ * @tparam Error The type parameter to check.
  */
-template <typename T>
-concept is_error_type_c = std::same_as<T, unicode_conversion_error>
-                          || std::same_as<T, ascii_to_unicode_error>
-                          || std::same_as<T, prev_char32_error>
-                          || std::same_as<T, unicode_to_ascii_error>
-                          || std::same_as<T, next_char32_error>;
+template <typename Error>
+concept is_error_type_c = std::same_as<Error, unicode_conversion_error>
+                          || std::same_as<Error, ascii_to_unicode_error>
+                          || std::same_as<Error, prev_char32_error>
+                          || std::same_as<Error, unicode_to_ascii_error>
+                          || std::same_as<Error, next_char32_error>;
+// TODO: My understanding of conversion between character types was incorrect.
+// char to anything is fine. char16_t to wchar_t is not, a copy is required.
 /*!
- * @brief Checks that one character type is convertable to another.
+ * @brief Concept that checks whether two character types have the same
+ * representation, so that a string of one can be viewed as a string of the
+ * other.
+ *
+ * Both From and To must be character types (see is_char_type_c), and their
+ * underlying unsigned integer types (see char_underlying_type_t) must be
+ * identical, e.g. char and char8_t, or char16_t and a 16-bit wchar_t.
+ *
+ * @tparam From The first type parameter to check.
+ * @tparam To The second type parameter to check.
  */
 template <typename From, typename To>
 concept char_convertible_to_c
@@ -394,86 +561,32 @@ concept char_convertible_to_c
           UNICODE_BRIDGE_NAMESPACE_INTERNAL::char_underlying_type_t<From>,
           UNICODE_BRIDGE_NAMESPACE_INTERNAL::char_underlying_type_t<To>>;
 /*!
- * @brief Enum representing a character's type.
+ * @brief Enum representing the character type of a string.
  */
 enum class character_type_enum
 {
-    //! Represents ASCII text.
+    //! char, treated as ASCII text.
     ascii,
-    //! Represents UTF-8 text.
+    //! char8_t, treated as UTF-8 text.
     utf8,
-    //! Represnts UTF-16 text.
+    //! char16_t, treated as UTF-16 text.
     utf16,
-    //! Represents UTF-16 text, but is wchar_t.
+    //! wchar_t on platforms where it is 16 bits, treated as UTF-16 text.
     utf16_wchar,
-    //! Represents UTF-32 text.
+    //! char32_t, treated as UTF-32 text.
     utf32,
-    //! Represents UTF-32 text, but is wchar_t.
+    //! wchar_t on platforms where it is 32 bits, treated as UTF-32 text.
     utf32_wchar
 };
 
 // ---- Error Types ----
 
-/*
- * DESIGN INFO:
- *
- * Error types in unicode_bridge are designed with a hierarchy in mind.
- * Succintly, basic_unicode_error encodes all the data associated with
- * generic unicode errors. Nearly all other error types include an
- * instance of it, either directly or via forward_scan_unicode_error.
- *
- * forward_scan_unicode_error builds on basic_unicode_error. It includes
- * no additional data types instead, through its factory constructor and
- * message functionality, it allows the building of errors encountered
- * when reading a Unicode stream in a forwards direction.
- *
- * unicode_conversion_error describes an error type produced when
- * processing an entire string of characters. It has an instance of
- * forward_scan_unicode_error as a meber variable. It includes a
- * std::size_t representing a position of where the error occoured.
- *
- * next_char32_error describes error types created when extracting single
- * char32 characters from some unicode iterator moving in a left-to-right
- * direction. It contains an instance of forward_scan_unicode_error, with
- * only a single additional error representing being at an iterator's end.
- *
- * prev_char32_error describes error types created when extracting a
- * single char32_t character from some unicode iterator moving in a
- * right-to-left direction. It includes an instance of
- * basic_unicode_error.
- *
- *
- * unicode_to_ascii_error describes error types found when converting
- * unicode to ascii. It contains an instance of unicode_conversion_error,
- * for representing errors based around invalid unicode, and additional
- * constructs for when the Unicode is valid, but cannot be converted to
- * ASCII.
- *
- * ascii_to_unicode_error describes errors encountered when converting
- * ASCII to unicode. It is unconnected to the other error types.
- *
- * The reader may note there is no direct replacement for
- * next_char32_error's use of forward_scan_unicode_error in
- * prev_char32_error. That way the hierarchy of errors is setup allows for
- * forward_scan_unicode_error to be used by both next_char32_error and
- * unicode_conversion_error, and the errors which include instances of it.
- *
- * It would have been possible to mirror this hierarchy for
- * prev_char32_error, however realistically there is no use. We do not
- * have conversion functions that process Unicode strings backwards and,
- * as for now, we cannot see any advantage in having such functions.
- *
- * Finally, there is a generic exception type built around these types,
- * called unicode_bridge_exception, which is used with the
- * exception-throwing variants of the core functions exported from this
- * library.
- */
-
 /*!
- * @brief The base error type in unicode_bridge. Contains all the data
- * required to store errors found when processing Unicode data, allowing
- * the user to inspect the error, or use the in-built error messages to
- * decipher what went wrong.
+ * @brief The base error type in unicode_bridge.
+ *
+ * Contains all the data required to store errors found when processing
+ * Unicode data, allowing the user to inspect the error, or use the in-built
+ * error messages to decipher what went wrong.
  */
 struct basic_unicode_error
 {
@@ -494,62 +607,57 @@ public:
     friend struct unicode_to_ascii_error;
     friend struct forward_scan_unicode_error;
     /*!
-     * @brief Internal enum for representing Unicode errors that can be
-     * encountered when moving forwards or backwards through a Unicode string.
+     * @brief Error codes for Unicode errors that can be encountered when
+     * moving forwards or backwards through a Unicode string.
      */
     enum class basic_unicode_error_code : uint8_t
     {
         // ---- UTF-8 Errors ----
         /*!
-         * @brief In UTF-8, it is possible to encode a single Unicode character
-         * in several different ways using up to four bytes. For example, using
-         * 1 and 2 bytes.
+         * @brief The character is encoded using more bytes than necessary.
          *
-         * 0111111.
+         * In UTF-8 the same value can be written in several lengths. For
+         * example, U+007F is `01111111` (0x7F) as one byte, but
+         * `11000001 10111111` (0xC1 0xBF) also decodes to it. The Unicode
+         * standard requires the shortest encoding, so the longer form is an
+         * error.
          *
-         * 11000001 10111111.
-         *
-         * These encode the same unicode character. The Unicode standard
-         * stipulates that the smallest encoding should always be used -
-         * anything else is an error. overlong_encoding is used to represent
-         * this error. It uses:
-         * - _u8_code_points. Contains the original bytes encountered.
-         * - _auxillery_data. Denotes the number of _u8_code_points used.
-         * - _char32_character. The char32_t character encoded by
-         * _u8_code_points.
-         *
+         * Uses:
+         * - u8_code_points(). Contains the original bytes encountered.
+         * - auxillery_data(). The number of u8_code_points() used.
+         * - char32_character(). The value encoded by u8_code_points().
          */
         overlong_encoding,
         /*!
-         * @brief UTF-8 encodes UTF-32 characters using between 1 and 4 bytes.
-         * However, not all UTF-32 characters are valid unicode.
+         * @brief The UTF-8 bytes decode to a value that is not a valid Unicode
+         * scalar value.
          *
-         * For example, the unicode character 0000DFFF is invalid unicode,
-         * however it can be encoded in UTF8.
-         *
+         * UTF-8's bit patterns can represent values that are not valid
+         * Unicode: surrogates (U+D800 to U+DFFF, e.g. U+DFFF as 0xED 0xBF
+         * 0xBF), and values above U+10FFFF.
          *
          * Uses:
-         * - _u8_code_points. Contains the original bytes encountered.
-         * - _auxillery_data. Contains the number of _u8_code_points used.
-         * - _char32_character. The invalid char32_t character encoded by
-         * _u8_code_points.
-         *
+         * - u8_code_points(). Contains the original bytes encountered.
+         * - auxillery_data(). The number of u8_code_points() used.
+         * - char32_character(). The invalid value encoded by
+         * u8_code_points().
          */
         invalid_utf32_code_point_after_utf8_conversion,
         // ---- UTF-32 Errors ----
         /*!
-         * In UTF-32, unicode characters are single code points.
+         * @brief A UTF-32 code unit is not a valid Unicode scalar value.
          *
-         * Not all UFF-32 characters are valid unicode characters. This enum
-         * represents an invalid character.
+         * In UTF-32, each Unicode character is a single code unit, but not
+         * every 32-bit value is a valid Unicode character: surrogates and
+         * values above U+10FFFF are invalid.
          *
          * Uses:
-         * - _char32_character to represent the char32_t character.
+         * - char32_character(). The invalid code unit.
          */
         invalid_utf32_code_point,
         /*!
-         * @brief All errors are encoded in terms of basic_unicode_error. For
-         * those erros that are defined by some parent class, this enum is used.
+         * @brief Used when the error is fully described by the error type
+         * containing this basic_unicode_error, rather than by this code.
          */
         generic_error
     };
@@ -560,20 +668,20 @@ private:
     std::array<char8_t, 4> _u8_code_points;
     //! Stores a single UTF-32 character.
     char32_t _char32_character;
-    //! Auxillery data. Used for storing limits on arrays and enum values.
+    //! Auxiliary data. Used for storing limits on arrays and enum values.
     std::uint8_t _auxillery_data;
     //! Stores two UTF-16 characters.
     std::array<char16_t, 2> _u16_code_points;
-    //! Denotes whether the original source was a wchar_t character.
+    //! The character type of the original input.
     character_type_enum _character_type;
     /*!
      * @brief Constructs basic_unicode_error object.
      * @param code_arg The enum value.
      * @param u8_code_points_arg The UTF-8 array value.
      * @param char32_character_arg The UTF-32 character value.
-     * @param auxillery_data_arg The auxillery data value.
+     * @param auxillery_data_arg The auxiliary data value.
      * @param u16_code_points_arg The UTF-16 array value.
-     * @param is_wchar_arg The wchar_t boolean.
+     * @param character_type_arg The character type of the original input.
      */
     constexpr basic_unicode_error(
         const basic_unicode_error_code code_arg,
@@ -584,49 +692,19 @@ private:
         const character_type_enum      character_type_arg
     ) noexcept;
     /*!
-     * @brief Creates a generic string representing the start of an error
-     * message.
-     *
-     * It creates a specific message centered around the specific offsets into
-     * the string described by the input parameters.
-     *
-     * @tparam String_Type The string type. Must adhere to
-     * is_complete_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
-     * iterator is in (if the string argument is an iterator).
-     * @param character_index_arg The first index of the byte of interest.
-     * @param chars_as_hex_arg A text representation of the bytes of interest.
-     * @param n_code_units_arg The number of bytes of interest.
-     * @param utf_standard_arg A const char* representing the UTF standard.
-     * @param string_type_arg The string of interest.
-     * @return A u8string representing the beginning of the error message.
-     */
-    /*template <typename Arg_Type, typename String_Type>
-    requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
-                 is_complete_unicode_string_arg_type_c<String_Type>
-             && UNICODE_BRIDGE_NAMESPACE_INTERNAL::is_arg_type_c<Arg_Type>
-    std::u8string
-        generic_begin_str(
-            const std::size_t    character_index_arg,
-            const std::u8string& chars_as_hex_arg,
-            const size_t         n_code_units_arg,
-            const char8_t*       utf_standard_arg,
-            const String_Type&   string_type_arg
-        ) const noexcept;*/
-    /*!
      * @brief Given a character index and a string object, creates the error
      * message for the object.
      *
      * This function specifically creates the messages for the enums in
      * basic_unicode_error_code.
      *
-     * The string object can either be a std::monstate (no string), a pair of
+     * The string object can either be a std::monostate (no string), a pair of
      * iterators, or a single string_view.
      *
      * Note that this will only work correctly on error enums explicitly defined
-     * by the basic_unicode_error_code, except generic_error_code.
+     * by the basic_unicode_error_code, except generic_error.
      * @tparam String_Type The string type. Must adhere to
-     * is_complete_string_arg_type_c.
+     * is_complete_unicode_string_arg_type_c.
      * @tparam Arg_Type The argument type. Tells the function what order the
      * iterator is in (if the string argument is an iterator).
      * @param character_index_arg The first index of the byte of interest.
@@ -662,13 +740,13 @@ public:
     constexpr char32_t
         char32_character() const noexcept;
     /*!
-     * @brief Gets the object's auxillery_data variable.
+     * @brief Gets the object's auxiliary data variable.
      *
      * Note that, depending on what type of error this is, this data variable
-     * may represnt an enum. See truncated_sequence_sub_error and
+     * may represent an enum. See truncated_sequence_sub_error and
      * invalid_continuation_byte_sub_error.
      *
-     * @return The object's auxillery_data variable.
+     * @return The object's auxiliary data variable.
      */
     constexpr std::uint8_t
         auxillery_data() const noexcept;
@@ -679,18 +757,19 @@ public:
     constexpr const std::array<char16_t, 2>&
         u16_code_points() const noexcept;
     /*!
-     * @brief Gets the object's is_wchar variable.
-     * @return The object's is_wchar variable.
+     * @brief Gets the character type of the original input.
+     * @return The character type of the original input.
      */
     constexpr character_type_enum
         character_type() const noexcept;
 };
 
 /*!
- * @brief The error type used for errors encountered when scanning some stream
- of characters in a left-to-right direction. It builds heavily on
- basic_unicode_error. The only public functions are those which allow the user
- to extract internal data.
+ * @brief The error type used for errors encountered when scanning a stream of
+ * characters forwards (left to right).
+ *
+ * It builds on basic_unicode_error. The only public functions are
+ * those which allow the user to extract its data.
  */
 struct forward_scan_unicode_error
 {
@@ -708,122 +787,123 @@ public:
     friend struct unicode_conversion_error;
     friend struct from_formatted_string_error;
     /*!
-     * @brief Enum type describing the various types of encoding erros that can
-     * be found when reading a Unicode string from left-to-right. The comments
-     * show which data members of basic_unicode_error are used for each specific
-     * error.
+     * @brief Error codes for the encoding errors that can be found when
+     * reading a Unicode string forwards (left to right).
      *
-     * _code (the instance in this class) are used for all errors.
+     * The comments show which parts of error() (the contained
+     * basic_unicode_error) are meaningful for each error.
      */
     enum class forward_scan_unicode_error_code : uint8_t
     {
         /*!
-         * Enum used to represent an error defined within basic_unicode_error's
-         * enum basic_unicode_error_code.
+         * @brief The error is described by the contained basic_unicode_error's
+         * own code; see error().code().
          */
         basic_unicode_error,
         // ---- UTF-8 Errors ----
         /*!
-         * UTF8 strings are in groups of 1-4 bytes. If a 1 byte code point, in
-         * binary its in the form 0xxxxxxx. If in 2-4 bytes, the first byte is
-         * in the form 110xxxxx, 1110xxxx or 11110xxx. If that first byte is not
-         * in any of these forms, it is an invalid_leading_byte.
+         * @brief The first byte of a UTF-8 sequence is not a valid leading
+         * byte.
+         *
+         * UTF-8 characters are sequences of 1-4 bytes. A 1-byte sequence is in
+         * the form 0xxxxxxx; longer sequences start with a byte in the form
+         * 110xxxxx, 1110xxxx or 11110xxx. A first byte in none of these forms
+         * is an invalid leading byte.
          *
          * Uses:
-         * - _u8_code_points (only index 0)
+         * - error().u8_code_points() (only index 0).
          */
         invalid_leading_byte,
         /*!
-         * @brief In a 2-4 byte code point, the format of the first byte denotes
-         * how many code points are in that code point.
+         * @brief The input ended before a multi-byte UTF-8 sequence was
+         * complete.
          *
-         * 110xxxxx -> 2
-         * 1110xxxx -> 3
-         * 11110xxx -> 4
+         * In a multi-byte sequence, the leading byte gives the sequence's
+         * length:
+         * - 110xxxxx: 2 bytes
+         * - 1110xxxx: 3 bytes
+         * - 11110xxx: 4 bytes
          *
-         * If there are insufficient bytes in the string, then it is flagged as
-         * a truncated_sequence.
+         * If the input has fewer bytes remaining than that, the sequence is
+         * truncated.
          *
          * Uses:
-         * - _u8_code_points (either index 0, indexes {0,1} or indexes {0,1,2}
-         * - _u8_sub_error_code. Contains the error code (casted to a uint8_t).
-         * See truncated_sequence_sub_error.
+         * - error().u8_code_points() (index 0, indexes {0,1}, or indexes
+         * {0,1,2}).
+         * - error().auxillery_data(). A truncated_sequence_sub_error value,
+         * cast to std::uint8_t.
          */
         truncated_sequence,
         /*!
-         * @brief In a 2-4 byte code point, the format of the 2nd to
-         * (potentially) 4th bytes is in the form 10xxxxxx.
+         * @brief A byte after the leading byte of a multi-byte UTF-8 sequence
+         * is not a continuation byte.
          *
-         *
-         * If any of these bytes (called continuation bytes) are not in this
-         * format, this error is thrown.
+         * In a multi-byte sequence, every byte after the leading byte (a
+         * continuation byte) must be in the form 10xxxxxx. If any is not, this
+         * error is used.
          *
          * Uses:
-         * - _u8_code_points (anywhere from indexes {0,1} to {0,1,2,3} used)
-         * - _u8_sub_error_code. Contains the erorr code. See
-         * invalid_continuation_byte_sub_error.
-         *
+         * - error().u8_code_points() (from indexes {0,1} up to {0,1,2,3}).
+         * - error().auxillery_data(). An invalid_continuation_byte_sub_error
+         * value, cast to std::uint8_t.
          */
         invalid_continuation_byte,
         // ---- UTF-16 Errors ----
         /*!
-         * In UTF-16, Unicode characters are either single code points, or pairs
-         * of code points. The pairs are high surrogates followed by low
-         * surrogats.
+         * @brief A high surrogate was followed by the end of the input.
          *
-         * If a high surrogate is followed by the end of the stream, then
-         * high_surrogate_then_end_of_stream is used.
+         * In UTF-16, a Unicode character is either a single code unit, or a
+         * pair: a high surrogate followed by a low surrogate.
          *
          * Uses:
-         * - _u16_code_points (only first element).
-         * - _is_whcar. If the original encoding used wchar_t.
+         * - error().u16_code_points() (only the first element).
+         * - error().character_type(). Whether the input was char16_t or
+         * wchar_t.
          */
         high_surrogate_then_end_of_stream,
         /*!
-         * In UTF-16, Unicode characters are either single code points, or pairs
-         * of code points. The pairs are high surrogates followed by low
-         * surrogats.
+         * @brief A high surrogate was followed by something other than a low
+         * surrogate.
          *
-         * If a high surrogate is not followed by a low surrogate, then
-         * high_surrogate_not_followed_by_low_surrogate is used.
+         * In UTF-16, a Unicode character is either a single code unit, or a
+         * pair: a high surrogate followed by a low surrogate.
          *
          * Uses:
-         * - _u16_code_points (both elements).
-         * - _is_whcar. If the original encoding used wchar_t.
+         * - error().u16_code_points() (both elements).
+         * - error().character_type(). Whether the input was char16_t or
+         * wchar_t.
          */
         high_surrogate_not_followed_by_low_surrogate,
         /*!
-         * In UTF-16, Unicode characters are either single code points, or pairs
-         * of code points. The pairs are high surrogates followed by low
-         * surrogats.
+         * @brief A low surrogate was found without a high surrogate before it
+         * (e.g. at the start of the input).
          *
-         * If a low surrogate is encountered unexpectadly (e.g. at the start of
-         * a string object), then unexpected_low_surrogate is used.
+         * In UTF-16, a Unicode character is either a single code unit, or a
+         * pair: a high surrogate followed by a low surrogate.
          *
          * Uses:
-         * - _u16_code_points (first element).
-         * - _is_whcar. If the original encoding used wchar_t.
+         * - error().u16_code_points() (only the first element).
+         * - error().character_type(). Whether the input was char16_t or
+         * wchar_t.
          */
         unexpected_low_surrogate,
         /*!
-         * @brief In some error hierarchies, an instance of this object is used,
-         * however the error is defined by the parent object. This enum is used
-         * to represent that.
+         * @brief Used when the error is fully described by the error type
+         * containing this forward_scan_unicode_error, rather than by this code.
          *
-         * An example if unicode_to_ascii_error. Consider a UTF-8 string where
-         * the Unicode elements are valid, but they are not ASCII.
-         *
-         * It contains an error that represents this. So as to reduce error
-         * field duplication, it encodes the error inside a
-         * forward_scan_unicode_error object, using this enum to signal that the
-         * error is handled differently.
+         * An example is unicode_to_ascii_error. Consider a UTF-8 string that is
+         * valid Unicode, but contains characters outside ASCII. To avoid
+         * duplicating fields, unicode_to_ascii_error stores that error's data
+         * in a forward_scan_unicode_error, with this code signalling that its
+         * own code describes the error.
          */
         generic_error,
     };
     /*!
-     * @brief Enum which encodes the truncated_sequence error. The names of
-     * the enums are in the form expected_N_found_M, where N is the number of
-     * expected bytes, and M is the number of bytes encountered.
+     * @brief The details of a truncated_sequence error.
+     *
+     * The values are named expected_N_found_M, where N is the number of bytes
+     * the leading byte requires, and M is the number of bytes found.
      */
     enum class truncated_sequence_sub_error : uint8_t
     {
@@ -835,10 +915,11 @@ public:
         expected_4_found_3
     };
     /*!
-     * @brief Enum which encodes invalid continuation byte errors. Names of
-     * enums are in the form size_X_invalid_indexes_Y, where X is the number of
-     * bytes expected based on the leading byte, and Y is the set of
-     * continuation bytes which are invalid (indexing starts from 0).
+     * @brief The details of an invalid_continuation_byte error.
+     *
+     * The values are named size_X_invalid_indexes_Y, where X is the number of
+     * bytes the leading byte requires, and Y lists the positions of the
+     * invalid continuation bytes (the leading byte is index 0).
      */
     enum class invalid_continuation_byte_sub_error : uint8_t
     {
@@ -875,13 +956,13 @@ private:
      * This function specifically creates the messages for the enums in
      * forward_scan_unicode_error_code.
      *
-     * The string object can either be a std::monstate (no string), a pair of
+     * The string object can either be a std::monostate (no string), a pair of
      * iterators, or a single string_view.
      *
-     * Note that this will only work correctly on error enums explicitly defined
-     * by the basic_unicode_error_code, except generic_error_code.
+     * Note that this produces no message for generic_error, which is described
+     * by the containing error type.
      * @tparam String_Type The string type. Must adhere to
-     * is_complete_string_arg_type_c.
+     * is_complete_unicode_string_arg_type_c.
      * @tparam Arg_Type The argument type. Tells the function what order the
      * iterator is in (if the string argument is an iterator).
      * @param character_index_arg The first index of the byte of interest.
@@ -913,10 +994,10 @@ public:
 };
 
 /*!
- * @brief Represents a unicode error found when converting a complete string.
- * The error is used when scanning a complete string forwards.
+ * @brief Represents a Unicode error found when converting a complete string.
  *
- * It uses an instance of forward_scan_unicode_error internally.
+ * The error is used when scanning a complete string forwards. It uses an
+ * instance of forward_scan_unicode_error internally.
  */
 struct unicode_conversion_error
 {
@@ -928,7 +1009,7 @@ public:
 private:
     //! Internal forward_scan_unicode_error object containing error data.
     forward_scan_unicode_error _forward_scan_unicode_error;
-    //! Contains position of where error occoured.
+    //! The position in the input where the error occurred.
     std::size_t _character_index;
     //! Number of characters written to the output string.
     std::size_t _partial_output_size;
@@ -936,7 +1017,7 @@ private:
      * @brief Given a string object, creates the error
      * message for the object.
      *
-     * The string object can either be a std::monstate (no string), a pair of
+     * The string object can either be a std::monostate (no string), a pair of
      * iterators, or a single string_view.
      *
      * @tparam String_Type The string type. Must adhere to
@@ -955,8 +1036,10 @@ private:
 public:
     /*!
      * @brief Constructor.
-     * @param character_index_arg Sets _character_index.
-     * @param basic_unicode_error_arg Sets _basic_unicode_error.
+     * @param character_index_arg The position in the input where the error
+     * occurred.
+     * @param basic_unicode_error_arg The forward_scan_unicode_error describing
+     * the error.
      * @param partial_output_size_arg The number of characters written to the
      * output before failure.
      */
@@ -978,8 +1061,8 @@ public:
     constexpr std::size_t
         character_index() const noexcept;
     /*!
-     * @brief Getst he object's number of characters written to the output
-     * before failure.
+     * @brief Gets the number of characters written to the output before
+     * failure.
      * @return std::size_t representing the number of characters written to the
      * output.
      */
@@ -999,7 +1082,7 @@ public:
      *
      * This variant is used when the original input string is known.
      *
-     * @tparam CharT The type of the input string.
+     * @tparam ArgType The type of the input string.
      * @param str_arg The original input string.
      * @return A std::u8string representing the error.
      */
@@ -1013,7 +1096,7 @@ public:
     /*!
      * @brief Builds and returns a string representing this error.
      *
-     * It is assumed the argument representins the character originally used to
+     * It is assumed the argument represents the character originally used to
      * create the error.
      *
      * @tparam CharT The type of the input character.
@@ -1027,14 +1110,15 @@ public:
 };
 
 /*!
- * @brief Error for when a unicode_to_ascii function fails.
+ * @brief Error for when converting ASCII to Unicode fails (see
+ * convert_ascii_to_unicode).
  */
 struct ascii_to_unicode_error
 {
 private:
     //! Character found that is invalid.
     char _character;
-    //! The index of the character where the error occoured.
+    //! The index of the character where the error occurred.
     //! Note that this is the same as the number of characters written to the
     //! output string, as each ASCII character will only take up a single
     //! Unicode scalar value.
@@ -1043,7 +1127,7 @@ private:
      * @brief Given an ASCII string object, creates the error
      * message for the object.
      *
-     * The string object can either be a std::monstate (no string), a pair of
+     * The string object can either be a std::monostate (no string), a pair of
      * iterators, or a single string_view.
      *
      * @tparam String_Type The string type. Must adhere to
@@ -1070,14 +1154,14 @@ public:
         const char        character_arg
     ) noexcept;
     /*!
-     * @brief Returns the invalid vharacter _character.
-     * @return The invalid char _character.
+     * @brief Returns the invalid character.
+     * @return The invalid character.
      */
     constexpr char
         get_character() const noexcept;
     /*!
-     * @brief Returns the invalid vharacter _character.
-     * @return The invalid char _character.
+     * @brief Returns the index of the invalid character in the input.
+     * @return The index of the invalid character.
      */
     constexpr std::size_t
         get_index() const noexcept;
@@ -1128,22 +1212,23 @@ public:
     enum unicode_to_ascii_error_code
     {
         /*!
-         * @brief Represents an error found when converting from UTF-8 to ASCII.
+         * @brief The UTF-8 input is valid, but contains a character outside
+         * ASCII.
          */
         non_ascii_character_found_from_utf8,
         /*!
-         * @brief Represents an error found when converting from UTF-16 to
+         * @brief The UTF-16 input is valid, but contains a character outside
          * ASCII.
          */
         non_ascii_character_found_from_utf16,
         /*!
-         * @brief Represents an error found when converting from UTF-32 to
+         * @brief The UTF-32 input is valid, but contains a character outside
          * ASCII.
          */
         non_ascii_character_found_from_utf32,
         /*!
-         * @brief Represents an error representing invalid Unicode, using the
-         * internal unicode_to_ascii_error_code variable to describe it.
+         * @brief The input is not valid Unicode; error() describes the
+         * problem.
          */
         invalid_unicode_character
     };
@@ -1165,7 +1250,7 @@ private:
      * @brief Given a Unicode string object, creates the error
      * message for the object.
      *
-     * The string object can either be a std::monstate (no string), a pair of
+     * The string object can either be a std::monostate (no string), a pair of
      * iterators, or a single string_view.
      *
      * Note, the name change compared to many other structs in this library is
@@ -1173,8 +1258,6 @@ private:
      *
      * @tparam String_Type The string type. Must adhere to
      * is_complete_unicode_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
-     * iterator is in (if the string argument is an iterator).
      * @param str_arg The string of interest.
      * @return The error message representing the object.
      */
@@ -1185,14 +1268,14 @@ private:
         internal_message(String_Type str_arg) const;
 public:
     /*!
-     * @brief Gets the internal _code variable.
-     * @return The object's _code variable.
+     * @brief Gets the error code.
+     * @return The error code.
      */
     constexpr unicode_to_ascii_error_code
         get_enum() const noexcept;
     /*!
-     * @brief Gets a const reference to the object's _error variable.
-     * @return A cref to the object's _error variable.
+     * @brief Gets the contained unicode_conversion_error.
+     * @return A const reference to the contained unicode_conversion_error.
      */
     constexpr const unicode_conversion_error&
         error() const noexcept;
@@ -1208,12 +1291,12 @@ public:
     /*!
      * @brief Builds and returns a string representing this error.
      *
-     * It takes a tempalted argument parameter, which it is assumed is the
+     * It takes a templated argument parameter, which it is assumed is the
      * original object which created the error message. It is used to build the
      * returned string.
      *
-     * @tparam ArgType The type of the argument parameter. Convertable to a
-     * string.
+     * @tparam ArgType The type of the argument parameter. Convertible to a
+     * string view.
      * @param str_arg The string argument parameter.
      * @return A std::u8string representing the error.
      */
@@ -1241,8 +1324,8 @@ public:
 };
 
 /*!
- * @brief This error type describes a Unicdoe error encountered when moving
- * through an iterator describing some Unicode string.
+ * @brief This error type describes a Unicode error encountered when moving
+ * forwards through an iterator over some Unicode string.
  *
  * Uses an instance of forward_scan_unicode_error internally.
  */
@@ -1258,8 +1341,7 @@ public:
     enum class next_char32_error_code
     {
         /*!
-         * @brief Signifies that the error is completely encoded in the _error
-         * variable.
+         * @brief The error is fully described by error().
          */
         unicode_error,
         /*!
@@ -1286,7 +1368,7 @@ private:
      * @brief Given a Unicode string object, creates the error
      * message for the object.
      *
-     * The string object can either be a std::monstate (no string), a pair of
+     * The string object can either be a std::monostate (no string), a pair of
      * iterators, or a single string_view.
      *
      * @tparam String_Type The string type. Must adhere to
@@ -1303,14 +1385,14 @@ private:
         message(const String_Type& str_arg) const;
 public:
     /*!
-     * @brief Gets the local variable _code.
-     * @return The local next_char32_error_code variable _code.
+     * @brief Gets the error code.
+     * @return The error code.
      */
     constexpr next_char32_error_code
         get_enum() const noexcept;
     /*!
-     * @brief Gets a const reference to the local variable _error.
-     * @return The local forward_scan_unicode_error variable _error.
+     * @brief Gets the contained forward_scan_unicode_error.
+     * @return A const reference to the contained forward_scan_unicode_error.
      */
     constexpr const forward_scan_unicode_error&
         error() const noexcept;
@@ -1355,7 +1437,7 @@ public:
     friend struct UNICODE_BRIDGE_NAMESPACE_INTERNAL::prev_char32_error_factory;
     /*!
      * @brief Enum representing the different types of error that can be
-     * encountered when when reading a Unicode iterator pair backwards.
+     * encountered when reading a Unicode iterator pair backwards.
      */
     enum class prev_char32_error_code
     {
@@ -1365,14 +1447,14 @@ public:
          */
         base_unicode_error,
         /*!
-         * @brief Error indicates that the current iterator is at the beginning
-         * of the current iterator, and there are no more characters to extract.
+         * @brief The current iterator is already at the beginning of the
+         * range, so there are no more characters to extract.
          */
         iterator_end,
         // ---- UTF-8 Errors ----
         /*!
          * @brief Indicates that a set of continuation bytes have been
-         * encountered, but no leading byte found associted with them. This
+         * encountered, but no leading byte associated with them was found. This
          * error is triggered after the fourth continuation byte is found.
          */
         no_valid_leading_byte_found,
@@ -1382,11 +1464,12 @@ public:
          */
         leading_byte_sequence_length_mismatch,
         /*!
-         * @brief Indicates an invalid UTF-8 character has been encountered. In
-         * next_char32_error, this is either invalid_leading_byte or
-         * invalid_continuation_byte. As reading backwards ensures that we are
-         * looking for either of these, there is a single error code for this
-         * error.
+         * @brief A byte was found that is neither a continuation byte nor a
+         * valid leading byte.
+         *
+         * When scanning forwards, this case is split into
+         * invalid_leading_byte and invalid_continuation_byte. When scanning
+         * backwards the two cannot be told apart, so a single code is used.
          */
         invalid_utf8_byte,
         /*!
@@ -1396,8 +1479,8 @@ public:
         iterator_begin_reached_before_leading_byte,
         // ---- UTF-16 Errors ----
         /*!
-         * @brief In UTF-16, indicates a low surrogate is encoutnered, then the
-         * beginning of the stream.
+         * @brief In UTF-16, a low surrogate is the first code unit of the
+         * input, so it has no high surrogate before it.
          */
         low_surrogate_then_start_of_stream,
         /*!
@@ -1406,8 +1489,9 @@ public:
          */
         low_surrogate_not_preceded_by_high_surrogate,
         /*!
-         * @brief Indicates a high surrogate is encountered, without some
-         * preceeding low surrogate.
+         * @brief A high surrogate was found that is not followed by a low
+         * surrogate (scanning backwards, it was found where a complete
+         * character was expected to end).
          */
         unexpected_high_surrogate
     };
@@ -1429,14 +1513,12 @@ private:
      * @brief Given a Unicode string object, creates the error
      * message for the object.
      *
-     * The string object can either be a std::monstate (no string), a pair of
+     * The string object can either be a std::monostate (no string), a pair of
      * iterators, or a single string_view.
      *
      * @tparam String_Type The string type. Must adhere to
      * is_complete_unicode_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
-     * iterator is in (if the string argument is an iterator).
-     * @param str_arg The string of interest.
+     * @param iterator_args The string of interest.
      * @return The error message representing the object.
      */
     template <typename String_Type>
@@ -1446,20 +1528,21 @@ private:
         message(const String_Type& iterator_args) const;
 public:
     /*!
-     * @brief Gets the _code local variable.
-     * @return The _code local variable.
+     * @brief Gets the error code.
+     * @return The error code.
      */
     constexpr prev_char32_error_code
         get_enum() const noexcept;
     /*!
-     * @brief Gets a cref to the internal _basic_unicode_error variable.
-     * @return A cref to the local _basic_unicode_error variable.
+     * @brief Gets the contained basic_unicode_error.
+     * @return A const reference to the contained basic_unicode_error.
      */
     constexpr const basic_unicode_error&
         error() const noexcept;
     /*!
-     * @brief Given two iterators representing a position and begining iterators
-     * of a string, creates the error message representative of the object.
+     * @brief Given two iterators representing the current position and the
+     * beginning of a string, creates the error message representative of the
+     * object.
      * @tparam ItteratorType The iterator type. Must contain a Unicode
      * character.
      * @param itt_end_arg The end iterator. This is the current position of the
@@ -1508,8 +1591,8 @@ public:
         //! An escape character was found, then the end of input was
         //! encountered.
         escape_char_then_end_of_input,
-        //! A '\' was used to form the start of an escape character, but what
-        //! followed was not one of the recognised escape characters.
+        //! A backslash began an escape sequence, but what followed was not
+        //! one of the recognised escape characters.
         unrecognised_escape_char,
         //! A set number of hex digits were expected, but the end of the input
         //! was found.
@@ -1519,7 +1602,7 @@ public:
         //! After an escape character and an identifier for a set-sized hex
         //! sequence was found, not all the set number of characters were hex.
         invalid_hex_digit,
-        //! After an escape character and characters representing a unicode
+        //! After an escape character and characters representing a Unicode
         //! character were processed, the resulting character was invalid
         //! Unicode.
         invalid_unicode_after_conversion,
@@ -1536,7 +1619,7 @@ private:
     std::array<std::size_t, 3> _numeric_values;
     //! A string representing the error's ASCII values.
     std::string _string;
-    //! A UTF32 character represnting the error's values.
+    //! A UTF-32 character representing the error's values.
     char32_t _char32;
     //! The output character type.
     character_type_enum _character_output_type;
@@ -1546,8 +1629,8 @@ private:
      * @param forward_scan_error_arg The forward_scan argument.
      * @param string_arg The ASCII characters.
      * @param numeric_values_arg The array of size_t values.
-     * @param char32_arg The UTF32 character.
-     * @param character_output_type_arg The output tyep.
+     * @param char32_arg The UTF-32 character.
+     * @param character_output_type_arg The output type.
      */
     constexpr from_formatted_string_error(
         error_code                        code_arg,
@@ -1565,7 +1648,7 @@ private:
      * @tparam ArgType The ArgType that denotes how the string is read. See
      * is_arg_type_c.
      * @tparam String_Type The string type used to build the error message.
-     * @param string_type_arg The string used to buidl the error message.
+     * @param string_type_arg The string used to build the error message.
      * @return A string representing this object.
      */
     template <typename ArgType, typename String_Type>
@@ -1668,9 +1751,10 @@ public:
 };
 
 /*!
- * @brief Exception type for the errors expoed by unicode_bridge. The concept
- * ensures that this object can only hold the error types exposed by the
- * library.
+ * @brief Exception type for the errors exposed by unicode_bridge.
+ *
+ * The concept ensures that this object can only hold the error types exposed
+ * by the library.
  * @tparam Error_Type The internal type of the exception.
  */
 template <typename Error_Type>
@@ -1680,29 +1764,28 @@ class unicode_bridge_exception : public std::exception
 private:
     //! The internal error.
     Error_Type _error;
-    //! A mutable string representing the error message. Mutablee to ensure
-    //! that, after it has been constructed, it is not re-constructed.
+    //! The error message, built on the first call to what() and then reused.
+    //! Mutable so that what(), a const function, can build it.
     mutable std::string _what_cache;
 public:
     /*!
      * @brief Constructor.
-     * @param error_arg The value to set _error to.
+     * @param error_arg The error this exception holds.
      */
     constexpr explicit unicode_bridge_exception(const Error_Type& error_arg
     ) noexcept;
     /*!
-     * @brief Returns a char* containing the error message.
+     * @brief Returns a string containing the error message.
      *
-     * Note the error message will be encoded as a char*, but is internally a
-     * char8_t*, and should be processed as such a value.
-     * @return const char* string representing an explanation of the error. Note
-     * it is a char8_t* internally, and should be processed as such.
+     * The message is UTF-8 encoded: the returned bytes should be treated as
+     * UTF-8 text.
+     * @return A null-terminated, UTF-8 encoded explanation of the error.
      */
     const char*
         what() const noexcept override;
     /*!
-     * @brief Gets the internal _error local variable.
-     * @return The _error local variable.
+     * @brief Gets the error this exception holds.
+     * @return A const reference to the error.
      */
     constexpr const Error_Type&
         error() const noexcept;
@@ -1725,37 +1808,41 @@ std::ostream&
  * @brief Object used to make printing Unicode characters using std::cout
  * easier.
  *
- * std::cout only works with std::strings. By casting a std::u8string to a
+ * std::cout only works with std::string. By casting a std::u8string to a
  * std::string, a std::u8string's bytes can be sent to the console. Assuming the
  * console understands Unicode, the Unicode strings can then be printed.
  *
- * Typically this code looks something like this
- *
- * std::cout << reinterpret_cast<const char*>(str.data()) << std::endl;
- *
- * This object streamlines this, while also providing internal lossless
- * conversions for std::u16strings, std::u32strings and std::wstrings.
- *
- * To be clear about "lossess conversions", if a UTF-16 code point is
- * invalid (e.g. single surrogate value on its own), it is encoded as a UTF-8
- * byte sequence and just printed - it will not be rejected. This is the same
- * for UTF-32 strings.
- *
- * The only case when this isn't true is when a Unicode scalar value is outside
- * the Unicode range - so it cannot be encoded as a UTF-8 string. In those
- * instances, it is replaced with the Unicode scalar value U+FFFD.
- *
- * str() will allow you to use the actual std::string created as a result.
- *
- * Be careful with unicode_print's use, as it assumes it does not own the
- * argument given. If the original std::basic_string used to initialise it goes
- * out of scope, it then has undefined behaviour.
- *
- * Deduction guides means the template argument can be omitted.
+ * Typically this code looks something like this:
  *
  * @code
- * std::cout << unicode_print(u"hello");   // unicode_print<char16_t>
+ * std::cout << reinterpret_cast<const char*>(str.data()) << std::endl;
  * @endcode
+ *
+ * unicode_print is designed to streamline this process, while also providing
+ * functionality to print any of the Unicode string types available in C++ -
+ * that is, std::u8string, std::u16string, std::u32string and std::wstring.
+ *
+ * Below are intended examples of its use:
+ *
+ * @code
+ * std::cout << unicode_print(u8"hello") << std::endl;
+ * std::cout << unicode_print(U"hello") << std::endl;
+ * std::string result = unicode_print(u"hello").str();
+ * @endcode
+ *
+ * To be clear, it works as follows. UTF-8 input is copied through unchanged.
+ * For UTF-16, UTF-32 and wchar_t input, each character is decoded and
+ * re-encoded as UTF-8. Values above U+10FFFF cannot be encoded and are replaced
+ * with U+FFFD. Lone surrogates are encoded as UTF-8 anyway, producing invalid
+ * UTF-8, rather than being rejected.
+ *
+ * str() extracts the actual std::string created as a result.
+ *
+ * Be careful with unicode_print's use, as it does not own the
+ * argument given. If the original std::basic_string used to initialise it goes
+ * out of scope, using it is undefined behaviour.
+ *
+ * Deduction guides mean the template argument can be omitted.
  *
  * @tparam CharT Internal Unicode character type.
  */
@@ -1766,18 +1853,24 @@ struct unicode_print
 private:
     //! The string_view pointing to the original string.
     std::basic_string_view<CharT> _str;
+    // TODO: Remove wchar_t output type.
     /*!
      * @brief Writes the object's string_view to out, an output iterator.
      *
-     * No matter what the input type, it is converted to UTF-32, then emitted to
-     * the back_iterator's character type. Any invalid characters encountered
-     * are converted to U+FFFD. If back_iterator's character type is char, the
-     * string is reinterpted from UTF-8 to char.
+     * Depending on `CharT`, this function works as follows. UTF-8 input is
+     * copied through unchanged. For UTF-16, UTF-32 and wchar_t input, each
+     * character is decoded and re-encoded as UTF-8. Values above U+10FFFF
+     * cannot be encoded and are replaced with U+FFFD. Lone surrogates are
+     * encoded as UTF-8 anyway, producing invalid UTF-8, rather than being
+     * rejected.
+     *
+     * OutChar may also be wchar_t, though the library itself only uses char;
+     * support for wchar_t output will be removed.
      *
      * @tparam OutChar The character type of the output iterator.
      * @tparam Out The output iterator's type.
      * @param out_arg The output iterator.
-     * @return Returns the output iterator out_arg.
+     * @return The output iterator, advanced past the written characters.
      */
     template <typename OutChar, typename Out>
     requires (std::same_as<OutChar, char> || std::same_as<OutChar, wchar_t>)
@@ -1787,14 +1880,15 @@ private:
 public:
     /*!
      * @brief Constructor.
-     * @param str_arg The string that the object represents.
+     * @param str_arg The string to print. It is not copied, so it must outlive
+     * this object.
      */
     constexpr explicit unicode_print(const std::basic_string_view<CharT> str_arg
     ) noexcept;
     /*!
-     * @brief Converts the object's internal Unicode string to a string.
+     * @brief Converts the object's string to a UTF-8 encoded `std::string`.
      *
-     * See write_to concerning how the different Unicode character types are
+     * See the class description for how each Unicode character type is
      * converted.
      *
      * @return A string representing the Unicode string the object points to.
@@ -1802,7 +1896,12 @@ public:
     constexpr std::string
         str() const;
     /*!
-     * @brief Streaming operator for unicode_print.
+     * @brief Streaming operator for unicode_print. Writes to the stream as
+     * UTF-8.
+     *
+     * See the class description for how each Unicode character type is
+     * converted.
+     *
      * @param ostream_arg The stream the output is sent to.
      * @param up_print_arg The object that holds the string to be printed.
      * @return A reference to the input parameter ostream_arg.
@@ -1818,86 +1917,87 @@ unicode_print(std::u8string_view) -> unicode_print<char8_t>;
 unicode_print(std::u16string_view) -> unicode_print<char16_t>;
 unicode_print(std::u32string_view) -> unicode_print<char32_t>;
 unicode_print(std::wstring_view) -> unicode_print<wchar_t>;
+
 /// @endcond
 // ---- Exported functions ----
 // ---- convert_unicode_to_ascii and related functions
-/*!
- * @brief Converts a Unicode string to an ASCII string.
- *
- * The input parameter must be convertable to a std::basic_string<CharT>, where
- * CharT is some Unicode character type.
- *
- * If any of the Unicode characters are outside the ASCII range, then the
- * function returns an error. Otherwise it returns the created std::string
- * object.
- *
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string<CharT>, where CharT is some Unicode character type.
- * @param str_arg The input Unicode string object.
- * @return An std::expected object, containing either the created std::string,
- * or an unicode_to_ascii_error object.
+// clang-format off
+/** @addtogroup to_ascii
+ *  @{
  */
+
+ /*!
+  * @brief Converts a Unicode string to an ASCII string.
+  *
+  * See @ref to_ascii for the accepted inputs and how the variants differ.
+  *
+  * @tparam ArgType The type of the string-like argument.
+  * @param str_arg The Unicode string to convert.
+  * @return The ASCII string, or the error describing why conversion failed.
+  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr unicode_to_ascii_result<std::string>
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr unicode_to_ascii_result<std::string>
     convert_unicode_to_ascii(ArgType str_arg) noexcept;
 /*!
- * @brief Identical to convert_unicode_to_ascii(), except that the result is
- * appdned to the string argument str_to_append_to_arg.
+ * @brief Converts a Unicode string to ASCII, appending the result to
+ * str_to_append_to_arg.
  *
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
  * @tparam ArgType The type of the string-like argument.
- * @param str_arg The string to convert to ASCII.
+ * @param str_arg The Unicode string to convert.
  * @param str_to_append_to_arg The string to append the result to.
- * @return An optional unicode_to_ascii_error; if there was no error, nullopt.
+ * @return `std::nullopt` on success, otherwise the error describing why
+ * conversion failed.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::optional<unicode_to_ascii_error>
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::optional<unicode_to_ascii_error>
     convert_unicode_to_ascii_append(
         ArgType      str_arg,
         std::string& str_to_append_to_arg
     ) noexcept;
 /*!
- * @brief Identical to convert_unicode_to_ascii(), except there is no error in
- * the result - only an optional representing success or failure.
+ * @brief Converts a Unicode string to an ASCII string, without error details.
  *
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
  * @tparam ArgType The type of the string-like argument.
- * @param str_arg The string to convert to ASCII.
- * @return An optional string; if there was an error, nullopt.
+ * @param str_arg The Unicode string to convert.
+ * @return The ASCII string, or `std::nullopt` if conversion failed.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::optional<std::string>
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::optional<std::string>
     convert_unicode_to_ascii_no_error(ArgType str_arg) noexcept;
 /*!
- * @brief Identical to convert_unicode_to_ascii_append(), except there is no
- * error in the result - only an optional representing how much of the string
- * was added to str_to_append_to_arg.
+ * @brief Converts a Unicode string to ASCII, appending the result to
+ * str_to_append_to_arg, without error details.
  *
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
  * @tparam ArgType The type of the string-like argument.
- * @param str_arg The string to convert to ASCII.
+ * @param str_arg The Unicode string to convert.
  * @param str_to_append_to_arg The string to append the result to.
- * @return An optional size_t representing how much of the input string wadded
- * to str_to_append_to_arg; if there was an error, nullopt.
+ * @return `std::nullopt` on success. If conversion failed, the number of
+ * characters appended to str_to_append_to_arg before the failure.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::optional<std::size_t>
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::optional<std::size_t>
     convert_unicode_to_ascii_append_no_error(
         ArgType      str_arg,
         std::string& str_to_append_to_arg
@@ -1905,1363 +2005,1135 @@ constexpr std::optional<std::size_t>
 /*!
  * @brief Converts a single Unicode character to an ASCII string.
  *
- * The input parameter must be some Unicode character type.
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
- * If the Unicode characters is outside the ASCII range, then the
- * function returns an error. Otherwise it returns the created std::string
- * object from that character.
- *
- * The reader may question why the return type is not a single character. It is
- * in this form so as to mirror the other functions in unicode_bridge. However,
- * it is true that if the function returns a std::string, then it contains a
- * single character.
- *
- * @tparam InputChar. The parameter of the argument type. It should be some
- * Unicode character type.
- * @param char_arg The input Unicode char.
- * @return An std::expected object, containing either the created std::string,
- * or an unicode_to_ascii_error object.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @return A one-character ASCII string, or the error describing why
+ * conversion failed.
  */
 template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<InputChar>
 constexpr unicode_to_ascii_result<std::string>
-    convert_unicode_to_ascii(const InputChar char_arg) noexcept;
+convert_unicode_to_ascii(const InputChar char_arg) noexcept;
 /*!
- * @brief Identical to convert_unicode_to_ascii(), except that the result is
- * appdned to the string argument str_to_append_to_arg.
+ * @brief Converts a single Unicode character to ASCII, appending the result to
+ * str_to_append_to_arg.
  *
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam InputChar. The parameter of the argument type. It should be some
- * Unicode character type.
- * @param char_arg The input Unicode char.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
  * @param str_to_append_to_arg The string to append the result to.
- * @return An optional unicode_to_ascii_error; if there was no error, nullopt.
+ * @return `std::nullopt` on success, otherwise the error describing why
+ * conversion failed.
  */
 template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<InputChar>
 constexpr std::optional<unicode_to_ascii_error>
-    convert_unicode_to_ascii_append(
-        const InputChar char_arg,
-        std::string&    str_to_append_to_arg
-    ) noexcept;
+convert_unicode_to_ascii_append(
+    const InputChar char_arg,
+    std::string& str_to_append_to_arg
+) noexcept;
 /*!
- * @brief Identical to convert_unicode_to_ascii(), except there is no error in
- * the result - only an optional representing success or failure.
+ * @brief Converts a single Unicode character to an ASCII string, without error
+ * details.
  *
- * @tparam InputChar. The parameter of the argument type. It should be some
- * Unicode character type.
- * @param char_arg The input Unicode char.
- * @return An optional string; if there was an error, nullopt.
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
+ *
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @return A one-character ASCII string, or `std::nullopt` if conversion
+ * failed.
  */
 template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<InputChar>
 constexpr std::optional<std::string>
-    convert_unicode_to_ascii_no_error(const InputChar char_arg) noexcept;
+convert_unicode_to_ascii_no_error(const InputChar char_arg) noexcept;
 /*!
- * @brief Identical to convert_unicode_to_ascii_append(), except there is no
- * error in the result - only an optional representing how much of the string
- * was added to str_to_append_to_arg.
+ * @brief Converts a single Unicode character to ASCII, appending the result to
+ * str_to_append_to_arg, without error details.
  *
- * @tparam InputChar. The parameter of the argument type. It should be some
- * Unicode character type.
- * @param char_arg The input Unicode char.
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
+ *
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
  * @param str_to_append_to_arg The string to append the result to.
- * @return An optional size_t representing how much of the input string wadded
- * to str_to_append_to_arg; if there was an error, nullopt.
+ * @return `std::nullopt` on success. If conversion failed, the number of
+ * characters appended to str_to_append_to_arg before the failure (always 0).
  */
 template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<InputChar>
 constexpr std::optional<std::size_t>
-    convert_unicode_to_ascii_append_no_error(
-        const InputChar char_arg,
-        std::string&    str_to_append_to_arg
-    ) noexcept;
+convert_unicode_to_ascii_append_no_error(
+    const InputChar char_arg,
+    std::string& str_to_append_to_arg
+) noexcept;
 /*!
- * @brief Converts a Unicode string to an ASCII string.
+ * @brief Converts a Unicode string to an ASCII string, throwing on failure.
  *
- * The input parameter must be convertable to a std::basic_string<CharT>, where
- * CharT is some Unicode character type.
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
- * If any of the Unicode characters are outside the ASCII range, then the
- * function throws an exception of type
- * unicode_bridge_exception<unicode_to_ascii_error>. Otherwise it returns the
- * created std::string object.
- *
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string<CharT>, where CharT is some Unicode character type.
- * @param str_arg The input Unicode string object.
- * @return The converted string.
- * @throws unicode_bridge_exception<unicode_to_ascii_error> if the conversion
- * fails.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The Unicode string to convert.
+ * @return The ASCII string.
+ * @throws unicode_bridge_exception<unicode_to_ascii_error> If conversion fails.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::string
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::string
     convert_unicode_to_ascii_with_exception(ArgType str_arg);
 /*!
- * @brief Converts a Unicode string to an ASCII string.
+ * @brief Converts a Unicode string to ASCII, appending the result to
+ * str_to_append_to_arg, throwing on failure.
  *
- * Idnetical to convert_unicode_to_ascii_with_exception(), except the result is
- * appended to the str_to_append_to_arg.
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string<CharT>, where CharT is some Unicode character type.
- * @param str_arg The input Unicode string object.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The Unicode string to convert.
  * @param str_to_append_to_arg The string to append the result to.
- * @throws unicode_bridge_exception<unicode_to_ascii_error> if the conversion
- * fails.
+ * @throws unicode_bridge_exception<unicode_to_ascii_error> If conversion fails.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr void
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr void
     convert_unicode_to_ascii_append_with_exception(
         ArgType      str_arg,
         std::string& str_to_append_to_arg
     );
 /*!
- * @brief Converts a single Unicode character to an ASCII string.
+ * @brief Converts a single Unicode character to an ASCII string, throwing on
+ * failure.
  *
- * The input parameter must be some Unicode character type.
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
- * If the Unicode characters is outside the ASCII range, then the function
- * throws an exception of type unicode_bridge_exception<unicode_to_ascii_error>.
- * Otherwise it returns the created std::string object.
- *
- * The reader may question why the return type is not a single character. It is
- * in this form so as to mirror the other functions in unicode_bridge. However,
- * it is true that if the function is successful, then the returned string
- * contains a single character.
- *
- * @tparam InputChar. The parameter of the argument type. It should be some
- * Unicode character type.
- * @param char_arg The input Unicode char.
- * @return An std::expected object, containing either the created std::string,
- * or an unicode_to_ascii_error object.
- * @throws unicode_bridge_exception<unicode_to_ascii_error> if the conversion
- * fails.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @return A one-character ASCII string.
+ * @throws unicode_bridge_exception<unicode_to_ascii_error> If conversion fails.
  */
 template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<InputChar>
 constexpr std::string
-    convert_unicode_to_ascii_with_exception(const InputChar char_arg);
+convert_unicode_to_ascii_with_exception(const InputChar char_arg);
 /*!
- * @brief Converts a single Unicode character to an ASCII string.
+ * @brief Converts a single Unicode character to ASCII, appending the result to
+ * str_to_append_to_arg, throwing on failure.
  *
- * Idnetical to convert_unicode_to_ascii_with_exception(), except the result is
- * appended to the str_to_append_to_arg.
+ * See @ref to_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam InputChar. The parameter of the argument type. It should be some
- * Unicode character type.
- * @param char_arg The input Unicode char.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
  * @param str_to_append_to_arg The string to append the result to.
- * @throws unicode_bridge_exception<unicode_to_ascii_error> if the conversion
- * fails.
+ * @throws unicode_bridge_exception<unicode_to_ascii_error> If conversion fails.
  */
 template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<InputChar>
 constexpr void
-    convert_unicode_to_ascii_append_with_exception(
-        const InputChar char_arg,
-        std::string&    str_to_append_to_arg
-    );
+convert_unicode_to_ascii_append_with_exception(
+    const InputChar char_arg,
+    std::string& str_to_append_to_arg
+);
+
+/** @} */ // end of group to_ascii
 // ---- convert_ascii_to_unicode and related functions
-/*!
- * @brief Converts an ASCII string to a Unicode string.
- *
- * The input parameter must be convertable to a std::string_view.
- *
- * If any characters in the input string are outside the ASCII range (that is,
- * non-basic ASCII), then the function returns an error. Otherwise it returns
- * the created std::basic_string object.
- *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string_view.
- * @param str_arg The input ASCII string object.
- * @return An std::expected object, containing either the created
- * std::basic_string<OutputChar>, or an ascii_to_unicode_error object.
+/** @addtogroup from_ascii
+ *  @{
  */
+
+ /*!
+  * @brief Converts an ASCII string to a Unicode string.
+  *
+  * See @ref from_ascii for the accepted inputs and how the variants differ.
+  *
+  * @tparam OutputChar The Unicode character type of the output string.
+  * @tparam ArgType The type of the string-like argument.
+  * @param str_arg The ASCII string to convert.
+  * @return The Unicode string, or the error describing why conversion failed.
+  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && std::convertible_to<ArgType, std::string_view>
+    requires char_type_is_unicode_c<OutputChar>
+&& std::convertible_to<ArgType, std::string_view>
 constexpr ascii_to_unicode_result<std::basic_string<OutputChar>>
-    convert_ascii_to_unicode(ArgType str_arg) noexcept;
+convert_ascii_to_unicode(ArgType str_arg) noexcept;
 /*!
- * @brief Converts an ASCII string to a Unicode string.
- *
- * Identical to convert_ascii_to_unicode(), except the result is appended to
+ * @brief Converts an ASCII string to Unicode, appending the result to
  * output_arg.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string_view.
- * @param str_arg The input ASCII string object.
- * @param output_arg The string the output is appended to.
- * @return An std::optional object, containing nullopt when there is no error,
- * or an ascii_to_unicode_error object.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
+ *
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The ASCII string to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success, otherwise the error describing why
+ * conversion failed.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && std::convertible_to<ArgType, std::string_view>
+    requires char_type_is_unicode_c<OutputChar>
+&& std::convertible_to<ArgType, std::string_view>
 constexpr std::optional<ascii_to_unicode_error>
-    convert_ascii_to_unicode_append(
-        ArgType                        str_arg,
-        std::basic_string<OutputChar>& output_arg
-    ) noexcept;
+convert_ascii_to_unicode_append(
+    ArgType                        str_arg,
+    std::basic_string<OutputChar>& output_arg
+) noexcept;
 /*!
- * @brief Converts an ASCII string to a Unicode string.
+ * @brief Converts an ASCII string to a Unicode string, without error details.
  *
- * Idnetical to convert_ascii_to_unicode(), except if there is an error the
- * output is a std::nullopt.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string_view.
- * @param str_arg The input ASCII string object.
- * @return An std::optional object; if the function succeeded, a string.
- * Otherwise a std::nullopt.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The ASCII string to convert.
+ * @return The Unicode string, or `std::nullopt` if conversion failed.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && std::convertible_to<ArgType, std::string_view>
+    requires char_type_is_unicode_c<OutputChar>
+&& std::convertible_to<ArgType, std::string_view>
 constexpr std::optional<std::basic_string<OutputChar>>
-    convert_ascii_to_unicode_no_error(ArgType str_arg) noexcept;
+convert_ascii_to_unicode_no_error(ArgType str_arg) noexcept;
 /*!
- * @brief Converts an ASCII string to a Unicode string.
+ * @brief Converts an ASCII string to Unicode, appending the result to
+ * output_arg, without error details.
  *
- * Idnetical to convert_ascii_to_unicode_append_no_error(), except the output is
- * appended to output_arg.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string_view.
- * @param str_arg The input ASCII string object.
- * @param output_arg The string the output is appended to.
- * @return An std::optional object; if the function succeeded, a size_t showing
- * how much data was appended to putput_arg.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The ASCII string to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success. If conversion failed, the number of
+ * characters appended to output_arg before the failure.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && std::convertible_to<ArgType, std::string_view>
+    requires char_type_is_unicode_c<OutputChar>
+&& std::convertible_to<ArgType, std::string_view>
 constexpr std::optional<std::size_t>
-    convert_ascii_to_unicode_append_no_error(
-        ArgType                        str_arg,
-        std::basic_string<OutputChar>& output_arg
-    ) noexcept;
+convert_ascii_to_unicode_append_no_error(
+    ArgType                        str_arg,
+    std::basic_string<OutputChar>& output_arg
+) noexcept;
 /*!
- * @brief Converts an ASCII character to a Unicode string.
+ * @brief Converts a single ASCII character to a Unicode string.
  *
- * If the character input is outside the ASCII range (that is,
- * non-basic ASCII), then the function returns an error. Otherwise it returns
- * the created std::basic_string object.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @param char_arg The input ASCII character.
- * @return An std::expected object, containing either the created
- * std::basic_string<OutputChar>, or an ascii_to_unicode_error object.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @param char_arg The ASCII character to convert.
+ * @return A one-character Unicode string, or the error describing why
+ * conversion failed.
  */
 template <typename OutputChar>
-requires char_type_is_unicode_c<OutputChar>
+    requires char_type_is_unicode_c<OutputChar>
 constexpr ascii_to_unicode_result<std::basic_string<OutputChar>>
-    convert_ascii_to_unicode(const char char_arg) noexcept;
+convert_ascii_to_unicode(const char char_arg) noexcept;
 /*!
- * @brief Converts an ASCII character to a Unicode string.
- *
- * Identical to convert_ascii_to_unicode, except the result is appended to
+ * @brief Converts a single ASCII character to Unicode, appending the result to
  * output_arg.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @param char_arg The input ASCII character.
- * @param output_arg The string the output is appended to.
- * @return An std::optional object; if the function failed, it contained an
- * error. Otherwise, a std::nullopt.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
+ *
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @param char_arg The ASCII character to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success, otherwise the error describing why
+ * conversion failed.
  */
 template <typename OutputChar>
-requires char_type_is_unicode_c<OutputChar>
+    requires char_type_is_unicode_c<OutputChar>
 constexpr std::optional<ascii_to_unicode_error>
-    convert_ascii_to_unicode_append(
-        const char                     char_arg,
-        std::basic_string<OutputChar>& output_arg
-    ) noexcept;
+convert_ascii_to_unicode_append(
+    const char                     char_arg,
+    std::basic_string<OutputChar>& output_arg
+) noexcept;
 /*!
- * @brief Converts an ASCII character to a Unicode string.
+ * @brief Converts a single ASCII character to a Unicode string, without error
+ * details.
  *
- * Identical to convert_ascii_to_unicode, except the return type is a
- * std::optional. If there is an error, it is a std::nullopt.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @param char_arg The input ASCII character.
- * @return An std::optional object, containing either the created
- * std::basic_string<OutputChar>, or an std::nullopt.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @param char_arg The ASCII character to convert.
+ * @return A one-character Unicode string, or `std::nullopt` if conversion
+ * failed.
  */
 template <typename OutputChar>
-requires char_type_is_unicode_c<OutputChar>
+    requires char_type_is_unicode_c<OutputChar>
 constexpr std::optional<std::basic_string<OutputChar>>
-    convert_ascii_to_unicode_no_error(const char char_arg) noexcept;
+convert_ascii_to_unicode_no_error(const char char_arg) noexcept;
 /*!
- * @brief Converts an ASCII character to a Unicode string.
+ * @brief Converts a single ASCII character to Unicode, appending the result to
+ * output_arg, without error details.
  *
- * Identical to convert_ascii_to_unicode_append(), except the result contains
- * the number of characters that were written to output_arg.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @param char_arg The input ASCII character.
- * @param output_arg The string the output is appended to.
- * @return An std::optional object; if the function failed, it contains
- * std::nullopt. Otherwise, it contains the number of characters written to
- * output_arg.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @param char_arg The ASCII character to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success. If conversion failed, the number of
+ * characters appended to output_arg before the failure (always 0).
  */
 template <typename OutputChar>
-requires char_type_is_unicode_c<OutputChar>
+    requires char_type_is_unicode_c<OutputChar>
 constexpr std::optional<std::size_t>
-    convert_ascii_to_unicode_append_no_error(
-        const char                     char_arg,
-        std::basic_string<OutputChar>& output_arg
-    ) noexcept;
+convert_ascii_to_unicode_append_no_error(
+    const char                     char_arg,
+    std::basic_string<OutputChar>& output_arg
+) noexcept;
 /*!
- * @brief Converts an ASCII string to a Unicode string.
+ * @brief Converts an ASCII string to a Unicode string, throwing on failure.
  *
- * The input parameter must be convertable to a std::string_view.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * If any characters in the input string are outside the ASCII range (that is,
- * non-basic ASCII), then the function throws an
- * unicode_bridge_exception<ascii_to_unicode_error> exception. Otherwise it
- * returns the created std::basic_string object.
- *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string_view.
- * @param str_arg The input ASCII string object.
- * @return An std::basic_string<OutputChar> object, containing the converted
- * string.
- * @throws unicode_bridge_exception<ascii_to_unicode_error> if the conversion
- * fails.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The ASCII string to convert.
+ * @return The Unicode string.
+ * @throws unicode_bridge_exception<ascii_to_unicode_error> If conversion fails.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && std::convertible_to<ArgType, std::string_view>
+    requires char_type_is_unicode_c<OutputChar>
+&& std::convertible_to<ArgType, std::string_view>
 constexpr std::basic_string<OutputChar>
-    convert_ascii_to_unicode_with_exception(ArgType str_arg);
+convert_ascii_to_unicode_with_exception(ArgType str_arg);
 /*!
- * @brief Converts an ASCII string to a Unicode string.
+ * @brief Converts an ASCII string to Unicode, appending the result to
+ * output_arg, throwing on failure.
  *
- * Identical to convert_ascii_to_unicode_with_exception(), except the result is
- * appended to output_arg.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::basic_string_view.
- * @param str_arg The input ASCII string object.
- * @param output_arg The string the output is appended to.
- * @throws unicode_bridge_exception<ascii_to_unicode_error> if the conversion
- * fails.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The ASCII string to convert.
+ * @param output_arg The string to append the result to.
+ * @throws unicode_bridge_exception<ascii_to_unicode_error> If conversion fails.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && std::convertible_to<ArgType, std::string_view>
+    requires char_type_is_unicode_c<OutputChar>
+&& std::convertible_to<ArgType, std::string_view>
 constexpr void
-    convert_ascii_to_unicode_append_with_exception(
-        ArgType                        str_arg,
-        std::basic_string<OutputChar>& output_arg
-    );
+convert_ascii_to_unicode_append_with_exception(
+    ArgType                        str_arg,
+    std::basic_string<OutputChar>& output_arg
+);
 /*!
- * @brief Converts an ASCII character to a Unicode string.
+ * @brief Converts a single ASCII character to a Unicode string, throwing on
+ * failure.
  *
- * If the character input is outside the ASCII range (that is,
- * non-basic ASCII), then the function throws an
- * unicode_bridge_exception<ascii_to_unicode_error> exception. Otherwise it
- * returns the created std::basic_string object.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @param char_arg The input ASCII character.
- * @return An std::basic_string<OutputChar> object, containing the converted
- * string.
- * @throws unicode_bridge_exception<ascii_to_unicode_error> if the conversion
- * fails.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @param char_arg The ASCII character to convert.
+ * @return A one-character Unicode string.
+ * @throws unicode_bridge_exception<ascii_to_unicode_error> If conversion fails.
  */
 template <typename OutputChar>
-requires char_type_is_unicode_c<OutputChar>
+    requires char_type_is_unicode_c<OutputChar>
 constexpr std::basic_string<OutputChar>
-    convert_ascii_to_unicode_with_exception(const char char_arg);
+convert_ascii_to_unicode_with_exception(const char char_arg);
 /*!
- * @brief Converts an ASCII character to a Unicode string.
+ * @brief Converts a single ASCII character to Unicode, appending the result to
+ * output_arg, throwing on failure.
  *
- * Identical to convert_ascii_to_unicode_with_exception(), except the result is
- * appended to output_arg.
+ * See @ref from_ascii for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @param char_arg The input ASCII character.
- * @param output_arg The string the output is appended to.
- * @throws unicode_bridge_exception<ascii_to_unicode_error> if the conversion
- * fails.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @param char_arg The ASCII character to convert.
+ * @param output_arg The string to append the result to.
+ * @throws unicode_bridge_exception<ascii_to_unicode_error> If conversion fails.
  */
 template <typename OutputChar>
-requires char_type_is_unicode_c<OutputChar>
+    requires char_type_is_unicode_c<OutputChar>
 constexpr void
-    convert_ascii_to_unicode_append_with_exception(
-        const char                     char_arg,
-        std::basic_string<OutputChar>& output_arg
-    );
+convert_ascii_to_unicode_append_with_exception(
+    const char                     char_arg,
+    std::basic_string<OutputChar>& output_arg
+);
+
+/** @} */ // end of group from_ascii
 // ---- unicode_conversion and related functions
-/*!
- * @brief Converts a Unicode string from one Unicode format to another.
- *
- * The input parameter must be convertable to a std::basic_string_view, where
- * the string's internal type is some Unicode character type.
- *
- * If the input string is invalid Unicode, then the function returns an error.
- * Otherwise it returns the created std::basic_string object.
- *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input Unicode string object.
- * @return An std::expected object, containing either the created
- * std::basic_string<OutputChar>, or an unicode_conversion_error object.
+/** @addtogroup conversion
+ *  @{
  */
+
+ /*!
+  * @brief Converts a Unicode string to another Unicode encoding.
+  *
+  * See @ref conversion for the accepted inputs and how the variants differ.
+  *
+  * @tparam OutputChar The Unicode character type of the output string.
+  * @tparam ArgType The type of the string-like argument.
+  * @param str_arg The Unicode string to convert.
+  * @return The converted string, or the error describing why conversion failed.
+  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr unicode_conversion_result<std::basic_string<OutputChar>>
+    requires char_type_is_unicode_c<OutputChar>
+&& char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr unicode_conversion_result<std::basic_string<OutputChar>>
     unicode_conversion(ArgType str_arg) noexcept;
 /*!
- * @brief Converts a Unicode string from one Unicode format to another.
+ * @brief Converts a Unicode string to another Unicode encoding, appending the
+ * result to output_arg.
  *
- * Identical to unicode_conversion(), except the result is appended to
- * output_arg.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input Unicode string object.
- * @param output_arg The string the output is appended to.
- * @return An std::optional. If the function succeeded, std::nullopt. Otherwise,
- * the error from the function.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The Unicode string to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success, otherwise the error describing why
+ * conversion failed.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::optional<unicode_conversion_error>
+    requires char_type_is_unicode_c<OutputChar>
+&& char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::optional<unicode_conversion_error>
     unicode_conversion_append(
         ArgType                        str_arg,
         std::basic_string<OutputChar>& output_arg
     ) noexcept;
 /*!
- * @brief Converts a Unicode string from one Unicode format to another.
+ * @brief Converts a Unicode string to another Unicode encoding, without error
+ * details.
  *
- * Idnetical to unicode_conversion(), except the result is an optional value
- * containing the result. If there was en error, a std::nullopt is returned.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input Unicode string object.
- * @return An std::optioanl object, containing the created
- * std::basic_string<OutputChar> on success, or a std::nullopt on failure.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The Unicode string to convert.
+ * @return The converted string, or `std::nullopt` if conversion failed.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::optional<std::basic_string<OutputChar>>
+    requires char_type_is_unicode_c<OutputChar>
+&& char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::optional<std::basic_string<OutputChar>>
     unicode_conversion_no_error(ArgType str_arg) noexcept;
 /*!
- * @brief Converts a Unicode string from one Unicode format to another.
+ * @brief Converts a Unicode string to another Unicode encoding, appending the
+ * result to output_arg, without error details.
  *
- * Identical to unicode_conversion_append(), except the result is appended to
- * output_arg. The return value is the number of characters written to
- * output_arg on success, or std::nullopt on failure.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input Unicode string object.
- * @param output_arg The string the output is appended to.
- * @return An std::optional. If the function succeeded, the number of characters
- * written to output_arg. Otherwise std::nullopt.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The Unicode string to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success. If conversion failed, the number of code
+ * units appended to output_arg before the failure.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::optional<std::size_t>
+    requires char_type_is_unicode_c<OutputChar>
+&& char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::optional<std::size_t>
     unicode_conversion_append_no_error(
         ArgType                        str_arg,
         std::basic_string<OutputChar>& output_arg
     ) noexcept;
 /*!
- * @brief Converts a Unicode character into a Unicode string.
+ * @brief Converts a single Unicode character to a string in another Unicode
+ * encoding.
  *
- * The input character must be a Unicode character type.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * If the input string is an invalid Unicode character on its own, then the
- * function returns an error. Otherwise it returns the created std::basic_string
- * object.
- *
- * It is particularly common for UTF-8 and UTF-16 characters on their own to be
- * invalid Unicode.
- *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam InputChar. The Unicode character type of the input parameter.
- * @param char_arg The input Unicode character.
- * @return An std::expected object, containing either the created
- * std::basic_string<OutputChar>, or an unicode_conversion_error object.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @return The converted string, or the error describing why conversion failed.
  */
 template <typename OutputChar, typename InputChar>
-requires char_type_is_unicode_c<OutputChar> && char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<OutputChar>&& char_type_is_unicode_c<InputChar>
 constexpr unicode_conversion_result<std::basic_string<OutputChar>>
-    unicode_conversion(const InputChar char_arg) noexcept;
+unicode_conversion(const InputChar char_arg) noexcept;
 /*!
- * @brief Converts a Unicode character into a Unicode string.
+ * @brief Converts a single Unicode character to another Unicode encoding,
+ * appending the result to output_arg.
  *
- * Identical to unicode_conversion(), except the result is written to
- * output_arg.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam InputChar. The Unicode character type of the input parameter.
- * @param char_arg The input Unicode character.
- * @param output_arg The string the output is appended to.
- * @return An std::optional object, containing the error if the function failed,
- * or std::nullopt on success.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success, otherwise the error describing why
+ * conversion failed.
  */
 template <typename OutputChar, typename InputChar>
-requires char_type_is_unicode_c<OutputChar> && char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<OutputChar>&& char_type_is_unicode_c<InputChar>
 constexpr std::optional<unicode_conversion_error>
-    unicode_conversion_append(
-        const InputChar                char_arg,
-        std::basic_string<OutputChar>& output_arg
-    ) noexcept;
+unicode_conversion_append(
+    const InputChar                char_arg,
+    std::basic_string<OutputChar>& output_arg
+) noexcept;
 /*!
- * @brief Converts a Unicode character into a Unicode string.
+ * @brief Converts a single Unicode character to a string in another Unicode
+ * encoding, without error details.
  *
- * Identical to unicode_conversion(), except the result type is either the
- * resulting string, or a std::nullopt if the function fails.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam InputChar. The Unicode character type of the input parameter.
- * @param char_arg The input Unicode character.
- * @return An std::optional object, containing the created
- * std::basic_string<OutputChar>, or a std::nullopt on failure.
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @return The converted string, or `std::nullopt` if conversion failed.
  */
 template <typename OutputChar, typename InputChar>
-requires char_type_is_unicode_c<OutputChar> && char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<OutputChar>&& char_type_is_unicode_c<InputChar>
 constexpr std::optional<std::basic_string<OutputChar>>
-    unicode_conversion_no_error(const InputChar char_arg) noexcept;
+unicode_conversion_no_error(const InputChar char_arg) noexcept;
 /*!
- * @brief Converts a Unicode character into a Unicode string.
+ * @brief Converts a single Unicode character to another Unicode encoding,
+ * appending the result to output_arg, without error details.
  *
- * Identical to unicode_conversion_no_error(), except the result is written to
- * output_arg.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam InputChar. The Unicode character type of the input parameter.
- * @param char_arg The input Unicode character.
- * @param output_arg The string the output is appended to.
- * @return An std::optional object, containing the number of elements written to
- * output_arg, std::nullopt if an error.
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @param output_arg The string to append the result to.
+ * @return `std::nullopt` on success. If conversion failed, the number of code
+ * units appended to output_arg before the failure (always 0).
  */
 template <typename OutputChar, typename InputChar>
-requires char_type_is_unicode_c<OutputChar> && char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<OutputChar>&& char_type_is_unicode_c<InputChar>
 constexpr std::optional<std::size_t>
-    unicode_conversion_append_no_error(
-        const InputChar                char_arg,
-        std::basic_string<OutputChar>& output_arg
-    ) noexcept;
+unicode_conversion_append_no_error(
+    const InputChar                char_arg,
+    std::basic_string<OutputChar>& output_arg
+) noexcept;
 /*!
- * @brief Converts a Unicode string from one Unicode format to another.
+ * @brief Converts a Unicode string to another Unicode encoding, throwing on
+ * failure.
  *
- * The input parameter must be convertable to a std::basic_string_view, where
- * the string's internal type is some Unicode character type.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * If the input string is invalid Unicode, then the function throws an
- * unicode_bridge_exception<unicode_conversion_error> exception. Otherwise it
- * returns the created std::basic_string object.
- *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input Unicode string object.
- * @return The created std::basic_string<OutputChar> object.
- * @throws unicode_bridge_exception<unicode_conversion_error> if the conversion
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The Unicode string to convert.
+ * @return The converted string.
+ * @throws unicode_bridge_exception<unicode_conversion_error> If conversion
  * fails.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::basic_string<OutputChar>
+    requires char_type_is_unicode_c<OutputChar>
+&& char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::basic_string<OutputChar>
     unicode_conversion_with_exception(ArgType str_arg);
 /*!
- * @brief Converts a Unicode string from one Unicode format to another.
+ * @brief Converts a Unicode string to another Unicode encoding, appending the
+ * result to output_arg, throwing on failure.
  *
- * Idnetical to unicode_conversion_with_exception(), except the result is
- * written to output_str.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input Unicode string object.
- * @param output_arg The string the output is appended to.
- * @throws unicode_bridge_exception<unicode_conversion_error> if the conversion
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The Unicode string to convert.
+ * @param output_arg The string to append the result to.
+ * @throws unicode_bridge_exception<unicode_conversion_error> If conversion
  * fails.
  */
 template <typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr void
+    requires char_type_is_unicode_c<OutputChar>
+&& char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr void
     unicode_conversion_append_with_exception(
         ArgType                        str_arg,
         std::basic_string<OutputChar>& output_arg
     );
 /*!
- * @brief Converts a Unicode character into a Unicode string.
+ * @brief Converts a single Unicode character to a string in another Unicode
+ * encoding, throwing on failure.
  *
- * The input character must be a Unicode character type.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * If the input string is an invalid Unicode character on its own, then the
- * function hrows an
- * unicode_bridge_exception<unicode_conversion_error> exception. Otherwise it
- * returns the created std::basic_string object.
- *
- * It is particularly common for UTF-8 and UTF-16 characters on their own to be
- * invalid Unicode.
- *
- * @tparam OutputChar. The character type of the output string. It must be a
- * Unicode character type.
- * @tparam InputChar. The Unicode character type of the input parameter.
- * @param char_arg The input Unicode character.
- * @return The created std::basic_string<OutputChar> object.
- * @throws unicode_bridge_exception<unicode_conversion_error> if the conversion
+ * @tparam OutputChar The Unicode character type of the output string.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @return The converted string.
+ * @throws unicode_bridge_exception<unicode_conversion_error> If conversion
  * fails.
  */
 template <typename OutputChar, typename InputChar>
-requires char_type_is_unicode_c<OutputChar> && char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<OutputChar>&& char_type_is_unicode_c<InputChar>
 constexpr std::basic_string<OutputChar>
-    unicode_conversion_with_exception(const InputChar char_arg);
+unicode_conversion_with_exception(const InputChar char_arg);
 /*!
- * @brief Converts a Unicode character into a Unicode string.
+ * @brief Converts a single Unicode character to another Unicode encoding,
+ * appending the result to output_arg, throwing on failure.
  *
- * Identical to unicode_conversion_with_exception(), except the result is
- * written to output_str.
+ * See @ref conversion for the accepted inputs and how the variants differ.
  *
- * @tparam OutputChar. The character type of output_arg. It must be a
- * Unicode character type.
- * @tparam InputChar. The Unicode character type of the input parameter.
- * @param char_arg The input Unicode character.
- * @param output_arg The string the output is appended to.
- * @throws unicode_bridge_exception<unicode_conversion_error> if the conversion
+ * @tparam OutputChar The Unicode character type of output_arg.
+ * @tparam InputChar The Unicode character type of the input.
+ * @param char_arg The Unicode character to convert.
+ * @param output_arg The string to append the result to.
+ * @throws unicode_bridge_exception<unicode_conversion_error> If conversion
  * fails.
  */
 template <typename OutputChar, typename InputChar>
-requires char_type_is_unicode_c<OutputChar> && char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<OutputChar>&& char_type_is_unicode_c<InputChar>
 constexpr void
-    unicode_conversion_append_with_exception(
-        const InputChar                char_arg,
-        std::basic_string<OutputChar>& output_arg
-    );
-// ---- is_valid_unicode functions ----
-/*!
- * Checks if a string is valid Unicode.
- *
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The string to check.
- * @return True if string is valid Unicode, false otherwise.
- */
-template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr bool
-    is_valid_unicode(ArgType str_arg) noexcept;
+unicode_conversion_append_with_exception(
+    const InputChar                char_arg,
+    std::basic_string<OutputChar>& output_arg
+);
 
+/** @} */ // end of group conversion
+/** @addtogroup validation
+ *  @{
+ */
+
+ /*!
+  * @brief Checks whether a string is valid Unicode.
+  *
+  * See @ref validation for what counts as valid.
+  *
+  * @tparam ArgType The type of the string-like argument.
+  * @param str_arg The string to check.
+  * @return `true` if str_arg is valid Unicode, `false` otherwise.
+  */
+template <typename ArgType>
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr bool
+    is_valid_unicode(ArgType str_arg) noexcept;
+// TODO: Consider name change to valid_unicode_prefix_length
 /*!
- * @brief Validates the input unicidoe. Returns a std::size_t, representing the
- * index past the last valid part of a Unicode scalar value.
- * @tparam ArgType
+ * @brief Finds how much of a string is valid Unicode.
+ *
+ * See @ref validation for what counts as valid.
+ *
+ * @tparam ArgType The type of the string-like argument.
  * @param str_arg The string to check.
- * @return The number of valid unicode_characters.
+ * @return The length, in code units, of the longest valid prefix of str_arg.
+ * This is the index of the first code unit of the first invalid code point, or
+ * the size of str_arg if the whole string is valid.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::size_t
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::size_t
     validate_unicode(ArgType str_arg) noexcept;
 /*!
- * @brief Counts the number of actual characters in a unicode string.
+ * @brief Checks whether a single character is valid Unicode on its own.
  *
- * Note, it assumes that the strings are valid Unicode.
+ * See @ref validation for what counts as valid.
  *
- * @tparam ArgType
- * @param str_arg The string to check.
- * @return The number of Unicode characters in str_arg.
- */
-template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::size_t
-    count_chars(ArgType str_arg) noexcept;
-
-/*!
- * Checks if a single character is valid Unicode.
- *
- * @tparam InputChar. The character type of the input, should be a
- * Unicode character type.
+ * @tparam InputChar The Unicode character type of the input.
  * @param char_arg The character to check.
- * @return True if character is valid Unicode on its own, false
- * otherwise.
+ * @return `true` if char_arg is a complete, valid code point on its own,
+ * `false` otherwise.
  */
 template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
+    requires char_type_is_unicode_c<InputChar>
 constexpr bool
-    is_valid_unicode(const InputChar char_arg) noexcept;
-// ---- is_valid_ascii functions ----
+is_valid_unicode(const InputChar char_arg) noexcept;
 /*!
- * Checks if a string is valid ASCII.
+ * @brief Checks whether every character in a string is ASCII.
  *
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is can be any character
- * type in C++ - Unicode or ASCII.
+ * See @ref validation for what counts as valid.
+ *
+ * @tparam ArgType The type of the string-like argument. Its character type can
+ * be any character type, including `char` and `wchar_t`.
  * @param str_arg The string to check.
- * @return True if string is valid ASCII, false otherwise.
+ * @return `true` if every character in str_arg is ASCII, `false` otherwise.
  */
 template <typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr bool
+    requires is_char_type_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr bool
     is_valid_ascii(ArgType str_arg) noexcept;
 /*!
- * Checks if a single character is valid ASCII.
+ * @brief Checks whether a single character is ASCII.
  *
- * @tparam InputChar. The character type of the input, can be any character type
- * in C++ - Unicode or ASCII.
+ * See @ref validation for what counts as valid.
+ *
+ * @tparam InputChar The character type of the input. Can be any character
+ * type, including `char` and `wchar_t`.
  * @param char_arg The character to check.
- * @return True if string is valid ASCII, false otherwise.
+ * @return `true` if char_arg is ASCII, `false` otherwise.
  */
 template <typename InputChar>
-requires is_char_type_c<InputChar>
+    requires is_char_type_c<InputChar>
 constexpr bool
-    is_valid_ascii(const InputChar char_arg) noexcept;
+is_valid_ascii(const InputChar char_arg) noexcept;
+
+/** @} */ // end of group validation
+
+/** @addtogroup utilities
+ *  @{
+ */
+
+ /*!
+  * @brief Counts the code points in a Unicode string.
+  *
+  * This counts code points, not user-perceived characters: for example, "é"
+  * written as "e" followed by a combining accent counts as 2.
+  *
+  * @pre str_arg is valid Unicode (see is_valid_unicode()). If it is not, the
+  * result is meaningless.
+  *
+  * @tparam ArgType The type of the string-like argument.
+  * @param str_arg The string to count.
+  * @return The number of code points in str_arg.
+  */
+template <typename ArgType>
+    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::size_t
+    count_chars(ArgType str_arg) noexcept;
+
+/** @} */ // end of group utilities
 // ---- next_char32 and related functions ----
-/*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the next Unicode character from them, and how many elemnets of the
- * iterator were required to build that Unicode character.
- *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the end of the iterator.
- *
- * This function returns an std::expected, with the first type being the return
- * type described above, and the second is a next_char32_error, used when the
- * function encounters invalid Unicode.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator.
- * @param itt_end_arg The end iterator. The function does not go past this
- * value.
- * @return Either a pair of Unicode character and integer representing the
- * number of elements of the stream consumed to create that character, or an
- * error.
+
+/** @addtogroup next_char32
+ *  @{
  */
+// TODO: Needs std::forward_iterator<ItteratorType> on concept.
+ /*!
+  * @brief Decodes the code point starting at iterator_arg.
+  *
+  * See @ref next_char32 for how decoding works and how the variants differ.
+  *
+  * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+  * character type.
+  * @param iterator_arg The position to decode from.
+  * @param itt_end_arg The end of the range.
+  * @return The code point and the number of code units it took, or the error
+  * describing why decoding failed.
+  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr next_char32_result<std::pair<char32_t, std::size_t>>
-    next_char32(
-        const ItteratorType iterator_arg,
-        const ItteratorType itt_end_arg
-    ) noexcept;
+next_char32(
+    const ItteratorType iterator_arg,
+    const ItteratorType itt_end_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the next Unicode character from them, and how many elemnets of the
- * iterator were required to build that Unicode character.
+ * @brief Decodes the code point starting at iterator_arg, without error
+ * details.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the end of the iterator.
+ * See @ref next_char32 for how decoding works and how the variants differ.
  *
- * This function returns an std::optioanl, with its interanl type being the
- * return type described above. If the function encounters an error, then an
- * std::nullopt is returned.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator.
- * @param itt_end_arg The end iterator. The function does not go past this
- * value.
- * @return Either a pair of Unicode character and integer representing the
- * number of elements of the stream consumed to create that character, or an
- * std::nullopt.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position to decode from.
+ * @param itt_end_arg The end of the range.
+ * @return The code point and the number of code units it took, or
+ * `std::nullopt` if decoding failed.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr std::optional<std::pair<char32_t, std::size_t>>
-    next_char32_no_error(
-        const ItteratorType iterator_arg,
-        const ItteratorType itt_end_arg
-    ) noexcept;
+next_char32_no_error(
+    const ItteratorType iterator_arg,
+    const ItteratorType itt_end_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the next Unicode character from them.
+ * @brief Decodes the code point starting at iterator_arg and advances
+ * iterator_arg past it.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the end of the iterator.
+ * See @ref next_char32 for how decoding works and how the variants differ.
  *
- * This function will update the first iterator to a new position, moving it to
- * the next boundary for extracting the next Unicode character.
- *
- * The basic return type of this function is a single
- * Unicode character (represented as a char32_t type). If an error is
- * encountered by the function, then a next_char32_error is returned.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator. If the function is successful, then
- * this value will be updated.
- * @param itt_end_arg The end iterator. The function does not go past this
- * value.
- * @return If the function successfully extracts a character, then that
- * character. If not, then a next_char32_error.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position to decode from. Advanced past the code point
+ * on success; unchanged on failure.
+ * @param itt_end_arg The end of the range.
+ * @return The code point, or the error describing why decoding failed.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr next_char32_result<char32_t>
-    next_char32_and_increment_iterator(
-        ItteratorType&      iterator_arg,
-        const ItteratorType itt_end_arg
-    ) noexcept;
+next_char32_and_increment_iterator(
+    ItteratorType& iterator_arg,
+    const ItteratorType itt_end_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the next Unicode character from them.
+ * @brief Decodes the code point starting at iterator_arg and advances
+ * iterator_arg past it, without error details.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the end of the iterator.
+ * See @ref next_char32 for how decoding works and how the variants differ.
  *
- * This function will update the first iterator to a new position, moving it to
- * the next boundary for extracting the next Unicode character.
- *
- * The basic return type of this function is a single
- * Unicode character (represented as a char32_t type). If an error is
- * encountered by the function, then an std::nullopt is returned.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator. If the function is successful, then
- * this value will be updated.
- * @param itt_end_arg The end iterator. The function does not go past this
- * value.
- * @return If the function successfully extracts a character, then that
- * character. If not, then a std::nullopt.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position to decode from. Advanced past the code point
+ * on success; unchanged on failure.
+ * @param itt_end_arg The end of the range.
+ * @return The code point, or `std::nullopt` if decoding failed.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr std::optional<char32_t>
-    next_char32_and_increment_iterator_no_error(
-        ItteratorType&      iterator_arg,
-        const ItteratorType itt_end_arg
-    ) noexcept;
+next_char32_and_increment_iterator_no_error(
+    ItteratorType& iterator_arg,
+    const ItteratorType itt_end_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the next Unicode character from them, and how many elemnets of the
- * iterator were required to build that Unicode character.
+ * @brief Decodes the code point starting at iterator_arg, throwing on failure.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the end of the iterator.
+ * See @ref next_char32 for how decoding works and how the variants differ.
  *
- * The basic return type of this function is a pair; the first element is the
- * Unicode character (represented as a char32_t type), and the second is a
- * std::size_t, representing the number of elements of the iterator required to
- * create the Unicode character.
- *
- * If the function is unable to extract a next character, then a
- * unicode_bridge_exception<next_char32_error> exception is thrown.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator.
- * @param itt_end_arg The end iterator. The function does not go past this
- * value.
- * @return A character
- * and a size_t representing how many elemnets of the iterator were required to
- * create it.
- * @throws unicode_bridge_exception<next_char32_error> if the function
- * fails.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position to decode from.
+ * @param itt_end_arg The end of the range.
+ * @return The code point and the number of code units it took.
+ * @throws unicode_bridge_exception<next_char32_error> If decoding fails.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr std::pair<char32_t, std::size_t>
-    next_char32_with_exception(
-        const ItteratorType iterator_arg,
-        const ItteratorType itt_end_arg
-    );
+next_char32_with_exception(
+    const ItteratorType iterator_arg,
+    const ItteratorType itt_end_arg
+);
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the next Unicode character from them.
+ * @brief Decodes the code point starting at iterator_arg and advances
+ * iterator_arg past it, throwing on failure.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the end of the iterator.
+ * See @ref next_char32 for how decoding works and how the variants differ.
  *
- * This function will update the first iterator to a new position, moving it to
- * the next boundary for extracting the next Unicode character.
- *
- * The basic return type of this function is a single
- * Unicode character (represented as a char32_t type).
- *
- * If the function is unable to extract a next character, then a
- * unicode_bridge_exception<next_char32_error> exception is thrown.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator. If the function is successful, then
- * this value will be updated.
- * @param itt_end_arg The end iterator. The function does not go past this
- * value.
- * @return The next Unicode character in the string represented by the
- * iterators.
- * @throws unicode_bridge_exception<next_char32_error> if the function
- * fails.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position to decode from. Advanced past the code point
+ * on success; unchanged on failure.
+ * @param itt_end_arg The end of the range.
+ * @return The code point.
+ * @throws unicode_bridge_exception<next_char32_error> If decoding fails.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr char32_t
-    next_char32_and_increment_iterator_with_exception(
-        ItteratorType&      iterator_arg,
-        const ItteratorType itt_end_arg
-    );
+next_char32_and_increment_iterator_with_exception(
+    ItteratorType& iterator_arg,
+    const ItteratorType itt_end_arg
+);
+
+/** @} */ // end of group next_char32
 // ---- prev_char32 and related functions ----
-/*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the previous Unicode character from them, and how many elemnets of
- * the iterator were required to build that Unicode character.
- *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the beginning of the iterator.
- *
- * The current iterator is one past the first element to be looked at. So if we
- * were extracting the last element from a string, we would give std::end and
- * std::begin as the first and second arguments.
- *
- * The basic return type of this function is a pair; the first element is the
- * Unicode character (represented as a char32_t type), and the second is a
- * std::size_t, representing the number of elements of the iterator required to
- * create the Unicode character.
- *
- * If the function, for some reason fails, then a prev_char32_error is returned
- * instead.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator.
- * @param itt_start_arg The beginning iterator. The function does not go past
- * this value.
- * @return If the function successfully extracts a character, then the character
- * and a size_t representing how many elemnets of the iterator were required to
- * create it. If some error is encountered, then a prev_char32_error is
- * returned.
+/** @addtogroup prev_char32
+ *  @{
  */
+
+ /*!
+  * @brief Decodes the code point ending just before iterator_arg.
+  *
+  * See @ref prev_char32 for how decoding works and how the variants differ.
+  *
+  * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+  * character type.
+  * @param iterator_arg The position just past the code point to decode.
+  * @param itt_start_arg The start of the range.
+  * @return The code point and the number of code units it took, or the error
+  * describing why decoding failed.
+  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr prev_char32_result<std::pair<char32_t, std::size_t>>
-    prev_char32(
-        const ItteratorType iterator_arg,
-        const ItteratorType itt_start_arg
-    ) noexcept;
+prev_char32(
+    const ItteratorType iterator_arg,
+    const ItteratorType itt_start_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the previous Unicode character from them, and how many elemnets of
- * the iterator were required to build that Unicode character.
+ * @brief Decodes the code point ending just before iterator_arg, without error
+ * details.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the beginning of the iterator.
+ * See @ref prev_char32 for how decoding works and how the variants differ.
  *
- * The current iterator is one past the first element to be looked at. So if we
- * were extracting the last element from a string, we would give std::end and
- * std::begin as the first and second arguments.
- *
- * The basic return type of this function is a pair; the first element is the
- * Unicode character (represented as a char32_t type), and the second is a
- * std::size_t, representing the number of elements of the iterator required to
- * create the Unicode character.
- *
- * If the function, for some reason fails, then a std::nullopt is returned.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator.
- * @param itt_start_arg The beginning iterator. The function does not go past
- * this value.
- * @return If the function successfully extracts a character, then the character
- * and a size_t representing how many elemnets of the iterator were required to
- * create it. If some error is encountered, then a std::nullopt is returned.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position just past the code point to decode.
+ * @param itt_start_arg The start of the range.
+ * @return The code point and the number of code units it took, or
+ * `std::nullopt` if decoding failed.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr std::optional<std::pair<char32_t, std::size_t>>
-    prev_char32_no_error(
-        const ItteratorType iterator_arg,
-        const ItteratorType itt_start_arg
-    ) noexcept;
+prev_char32_no_error(
+    const ItteratorType iterator_arg,
+    const ItteratorType itt_start_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the previous Unicode character from them.
+ * @brief Decodes the code point ending just before iterator_arg and moves
+ * iterator_arg back to its start.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the beginning of the iterator.
+ * See @ref prev_char32 for how decoding works and how the variants differ.
  *
- * The current iterator is one past the first element to be looked at. So if we
- * were extracting the last element from a string, we would give std::end and
- * std::begin as the first and second arguments.
- *
- * This function will update the first iterator to a new position, moving it to
- * the previous boundary for extracting the previous Unicode character.
- *
- * The basic return type of this function is a single
- * Unicode character (represented as a char32_t type). If an error is
- * encountered, then a prev_char32_error is returned.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator. If the function is successful, then
- * this value will be updated.
- * @param itt_start_arg The beginning iterator. The function does not go past
- * this value.
- * @return If the function successfully extracts a character, then that
- * character. If not, then a prev_char32_error.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position just past the code point to decode. Moved
+ * back to the code point's first code unit on success; unchanged on failure.
+ * @param itt_start_arg The start of the range.
+ * @return The code point, or the error describing why decoding failed.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr prev_char32_result<char32_t>
-    prev_char32_and_decrement_iterator(
-        ItteratorType&      iterator_arg,
-        const ItteratorType itt_start_arg
-    ) noexcept;
+prev_char32_and_decrement_iterator(
+    ItteratorType& iterator_arg,
+    const ItteratorType itt_start_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the previous Unicode character from them.
+ * @brief Decodes the code point ending just before iterator_arg and moves
+ * iterator_arg back to its start, without error details.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the beginning of the iterator.
+ * See @ref prev_char32 for how decoding works and how the variants differ.
  *
- * The current iterator is one past the first element to be looked at. So if we
- * were extracting the last element from a string, we would give std::end and
- * std::begin as the first and second arguments.
- *
- * This function will update the first iterator to a new position, moving it to
- * the previous boundary for extracting the previous Unicode character.
- *
- * The basic return type of this function is a single
- * Unicode character (represented as a char32_t type). If an error is
- * encountered, then a std::nullopt is returned.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator. If the function is successful, then
- * this value will be updated.
- * @param itt_start_arg The beginning iterator. The function does not go past
- * this value.
- * @return If the function successfully extracts a character, then that
- * character. If not, then a std::nullopt.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position just past the code point to decode. Moved
+ * back to the code point's first code unit on success; unchanged on failure.
+ * @param itt_start_arg The start of the range.
+ * @return The code point, or `std::nullopt` if decoding failed.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr std::optional<char32_t>
-    prev_char32_and_decrement_iterator_no_error(
-        ItteratorType&      iterator_arg,
-        const ItteratorType itt_start_arg
-    ) noexcept;
+prev_char32_and_decrement_iterator_no_error(
+    ItteratorType& iterator_arg,
+    const ItteratorType itt_start_arg
+) noexcept;
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the previous Unicode character from them, and how many elemnets of
- * the iterator were required to build that Unicode character.
+ * @brief Decodes the code point ending just before iterator_arg, throwing on
+ * failure.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the beginning of the iterator.
+ * See @ref prev_char32 for how decoding works and how the variants differ.
  *
- * The current iterator is one past the first element to be looked at. So if we
- * were extracting the last element from a string, we would give std::end and
- * std::begin as the first and second arguments.
- *
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator.
- * @param itt_start_arg The beginning iterator. The function does not go past
- * this value.
- * @return If the function successfully extracts a character, then the character
- * and a size_t representing how many elemnets of the iterator were required to
- * create it.
- * @throws unicode_bridge_exception<prev_char32_error> if the function
- * fails.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position just past the code point to decode.
+ * @param itt_start_arg The start of the range.
+ * @return The code point and the number of code units it took.
+ * @throws unicode_bridge_exception<prev_char32_error> If decoding fails.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr std::pair<char32_t, std::size_t>
-    prev_char32_with_exception(
-        const ItteratorType iterator_arg,
-        const ItteratorType itt_start_arg
-    );
+prev_char32_with_exception(
+    const ItteratorType iterator_arg,
+    const ItteratorType itt_start_arg
+);
 /*!
- * @brief Given two iterators representing a stream of Unicode characters,
- * extracts the previous Unicode character from them.
+ * @brief Decodes the code point ending just before iterator_arg and moves
+ * iterator_arg back to its start, throwing on failure.
  *
- * It is assumed that the iterators represent some stream of Unicode characters,
- * and that the first argument is the current position in the iterator, and the
- * second represents the beginning of the iterator.
+ * See @ref prev_char32 for how decoding works and how the variants differ.
  *
- * The current iterator is one past the first element to be looked at. So if we
- * were extracting the last element from a string, we would give std::end and
- * std::begin as the first and second arguments.
- *
- * This function will update the first iterator to a new position, moving it to
- * the previous boundary for extracting the previous Unicode character.
- *
- * @tparam ItteratorType The type of the input arguments. The iterator's value
- * type's must be a Unicode character type.
- * @param iterator_arg The current iterator. If the function is successful, then
- * this value will be updated.
- * @param itt_start_arg The beginning iterator. The function does not go past
- * this value.
- * @return If the function successfully extracts a character, then that
- * character.
- * @throws unicode_bridge_exception<prev_char32_error> if the function
- * fails.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position just past the code point to decode. Moved
+ * back to the code point's first code unit on success; unchanged on failure.
+ * @param itt_start_arg The start of the range.
+ * @return The code point.
+ * @throws unicode_bridge_exception<prev_char32_error> If decoding fails.
  */
 template <typename ItteratorType>
-requires char_type_is_unicode_c<
-    typename std::iterator_traits<ItteratorType>::value_type>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
 constexpr char32_t
-    prev_char32_and_decrement_iterator_with_exception(
-        ItteratorType&      iterator_arg,
-        const ItteratorType itt_start_arg
-    );
+prev_char32_and_decrement_iterator_with_exception(
+    ItteratorType& iterator_arg,
+    const ItteratorType itt_start_arg
+);
+
+/** @} */ // end of group prev_char32
 // ---- to_formatted_unicode_string and related functions ----
-/*!
- * @brief Creates a formatted Unicode string from some arbitrary string.
- *
- * It specifically has the following features:
- * - The following ASCII characters are printed as follows:
- * -- 0x00 -> \\0
- * -- 0x07 -> \\a
- * -- 0x0A -> \\n
- * -- 0x0B -> \\v
- * -- 0x0C -> \\f
- * -- 0x0D -> \\r
- * -- 0x22 -> \\"
- * -- 0x27 -> \\'
- * -- 0x5C -> \\\
- *
- * Any character below 0x20, or above 0x7F and below 0x9F is printed as straight
- hex.
- *
- * If the input characters are ASCII, then anything abouve 7F is printed as hex.
- *
- * If the input is Unicode, the following hex values are printed as hex. This is
- * because in general output, it may be hard to discern the Unicode from other
- * types of character.
- * 0x00A0, 0x1680, 0x180E, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005,
- 0x2006
- * 0x2007, 0x2008, 0x2009, 0x200A, 0x200B, 0x200C, 0x200D, 0x2028, 0x2029,
- 0x202F,
- * 0x205F, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068,
- 0x2069,
- * 0x3000, 0xFEFF, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFD.
- *
- * All other characters are printed as-is.
- *
- * @tparam OutputChar The character type of the output character. It must be a
- Unicode character type.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to std::string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The string to convert.
- * @return The converted string.
+/** @addtogroup formatting
+ *  @{
  */
+
+ /*!
+  * @brief Converts a string to a printable form, escaping control and
+  * hard-to-see characters.
+  *
+  * See @ref formatting for exactly which characters are escaped and how.
+  *
+  * @tparam OutputChar The character type of the output string. Can be any
+  * character type.
+  * @tparam ArgType The type of the string-like argument. Its character type can
+  * be any character type.
+  * @param str_arg The string to format.
+  * @return The formatted string.
+  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-         && is_char_type_c<OutputChar>
-constexpr std::basic_string<OutputChar>
+    requires is_char_type_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    && is_char_type_c<OutputChar>
+    constexpr std::basic_string<OutputChar>
     to_formatted_unicode_string(ArgType str_arg) noexcept;
 /*!
- * @brief Creates a formatted Unicode string from a single arbitrary
- character.
+ * @brief Converts a single character to a printable form, escaping it if it is
+ * a control or hard-to-see character.
  *
- * It specifically has the following features:
- * - The following ASCII characters are printed as follows:
- * -- 0x00 -> `\0`
- * -- 0x07 -> `\a`
- * -- 0x0A -> `\n`
- * -- 0x0B -> `\v`
- * -- 0x0C -> `\f`
- * -- 0x0D -> `\r`
- * -- 0x22 -> `\"`
- * -- 0x27 -> `\'`
- * -- 0x5C -> `\\`
+ * See @ref formatting for exactly which characters are escaped and how.
  *
- * Any character below 0x20, or above 0x7F and below 0x9F is printed as
- straight hex.
- *
- * If the input characters are ASCII, then anything abouve 7F is printed as
- hex.
- *
- * If the input is Unicode, the following hex values are printed as hex.
- This is
- * because in general output, it may be hard to discern the Unicode from
- other
- * types of character.
- * 0x00A0, 0x1680, 0x180E, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005,
- 0x2006
- * 0x2007, 0x2008, 0x2009, 0x200A, 0x200B, 0x200C, 0x200D, 0x2028, 0x2029,
- 0x202F,
- * 0x205F, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x2066, 0x2067, 0x2068,
- 0x2069,
- * 0x3000, 0xFEFF, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFD.
- *
- * All other characters are printed as-is.
- *
- * @tparam OutputChar The output character type.
- * @tparam InputChar The character type of the input character. It can be
- * any character type.
- * @param char_arg The character to convert.
- * @return The character converted to Unicode.
+ * @tparam OutputChar The character type of the output string. Can be any
+ * character type.
+ * @tparam InputChar The character type of the input. Can be any character
+ * type.
+ * @param char_arg The character to format.
+ * @return The formatted string.
  */
 template <typename OutputChar, typename InputChar>
-requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
+    requires is_char_type_c<OutputChar>&& is_char_type_c<InputChar>
 constexpr std::basic_string<OutputChar>
-    to_formatted_unicode_string(const InputChar char_arg) noexcept;
-/*!
- * @brief Converts a formatted string to its unformatted version.
- * @tparam OutputChar The output type of the string.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input string.
- * @return A std::optional. A string if the conversion was successful.
- * Otherwise, std::nullopt.
+to_formatted_unicode_string(const InputChar char_arg) noexcept;
+
+/** @} */ // end of group formatting
+/** @addtogroup formatting
+ *  @{
  */
+
+ /*!
+  * @brief Parses a formatted string, replacing its escape sequences with the
+  * characters they describe, without error details.
+  *
+  * See @ref formatting for the escape sequences recognised and when parsing
+  * fails.
+  *
+  * @warning `char` input is accepted by the constraints but does not compile.
+  *
+  * @tparam OutputChar The character type of the output string.
+  * @tparam ArgType The type of the string-like argument.
+  * @param str_arg The formatted string to parse.
+  * @return The parsed string, or `std::nullopt` if parsing failed.
+  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-         && is_char_type_c<OutputChar>
-constexpr std::optional<std::basic_string<OutputChar>>
+    requires is_char_type_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    && is_char_type_c<OutputChar>
+    constexpr std::optional<std::basic_string<OutputChar>>
     from_formatted_unicode_string_no_error(ArgType str_arg) noexcept;
 /*!
- * @brief Converts a formatted string to its unformatted version.
- * @tparam OutputChar The output type of the string.
- * @tparam ArgType. The parameter of the argument type. It should be convertable
- * to string_view, whose internal character type is a Unicode character
- * type.
- * @param str_arg The input string.
- * @return A std::expected. A string if the conversion was successful.
- * Otherwise, a std::unexpected from_formatted_string_error.
+ * @brief Parses a formatted string, replacing its escape sequences with the
+ * characters they describe.
+ *
+ * See @ref formatting for the escape sequences recognised and when parsing
+ * fails.
+ *
+ * @warning `char` input is accepted by the constraints but does not compile.
+ *
+ * @tparam OutputChar The character type of the output string.
+ * @tparam ArgType The type of the string-like argument.
+ * @param str_arg The formatted string to parse.
+ * @return The parsed string, or the error describing why parsing failed.
  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-         && is_char_type_c<OutputChar>
-constexpr std::
+    requires is_char_type_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    && is_char_type_c<OutputChar>
+    constexpr std::
     expected<std::basic_string<OutputChar>, from_formatted_string_error>
     from_formatted_unicode_string(ArgType str_arg) noexcept;
 /*!
- * @brief Takes a two iterators of a formatted Unicode string and extracts the
- * next character.
- * @tparam OutputChar The output type of the string.
- * @tparam ItteratorType The type of the iterator.
- * @param iterator_arg The beginning iterator.
- * @param itt_end_arg The end iterator.
- * @return An std::expected std::pair; first element is the output string,
- * second is where the iterator ended after successful reading. If the
- * conversion failed, the std::unexpected error type
- * from_formatted_string_error.
+ * @brief Parses a single formatted character.
+ *
+ * See @ref formatting for the escape sequences recognised and when parsing
+ * fails.
+ *
+ * @warning `char` input is accepted by the constraints but does not compile.
+ *
+ * @tparam OutputChar The character type of the output string.
+ * @tparam InputChar The character type of the input.
+ * @param char_arg The character to parse.
+ * @return The parsed string, or the error describing why parsing failed.
  */
+template <typename OutputChar, typename InputChar>
+    requires is_char_type_c<OutputChar>&& is_char_type_c<InputChar>
+constexpr std::
+expected<std::basic_string<OutputChar>, from_formatted_string_error>
+from_formatted_unicode_string(const InputChar char_arg) noexcept;
+/*!
+ * @brief Parses a single formatted character, without error details.
+ *
+ * See @ref formatting for the escape sequences recognised and when parsing
+ * fails.
+ *
+ * @warning `char` input is accepted by the constraints but does not compile.
+ *
+ * @tparam OutputChar The character type of the output string.
+ * @tparam InputChar The character type of the input.
+ * @param char_arg The character to parse.
+ * @return The parsed string, or `std::nullopt` if parsing failed.
+ */
+template <typename OutputChar, typename InputChar>
+    requires is_char_type_c<OutputChar>&& is_char_type_c<InputChar>
+constexpr std::optional<std::basic_string<OutputChar>>
+from_formatted_unicode_string_no_error(const InputChar char_arg) noexcept;
+
+/** @} */ // end of group formatting
+/** @addtogroup formatting
+ *  @{
+ */
+
+ /*!
+  * @brief Parses the next plain character or escape sequence from a range of a
+  * formatted string.
+  *
+  * See @ref formatting for the escape sequences recognised and when parsing
+  * fails.
+  *
+  * @tparam OutputChar The character type of the output string.
+  * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+  * character type.
+  * @param iterator_arg The position to parse from.
+  * @param itt_end_arg The end of the range.
+  * @return The parsed output and an iterator just past the input consumed, or
+  * the error describing why parsing failed.
+  */
 template <typename OutputChar, typename ItteratorType>
-requires char_type_is_unicode_c<
-             typename std::iterator_traits<ItteratorType>::value_type>
-         && is_char_type_c<OutputChar>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
+&& is_char_type_c<OutputChar>
 constexpr std::expected<
     std::pair<std::basic_string<OutputChar>, ItteratorType>,
     from_formatted_string_error>
@@ -3270,164 +3142,204 @@ constexpr std::expected<
         const ItteratorType itt_end_arg
     ) noexcept;
 /*!
- * @brief Takes a two iterators of a formatted Unicode string and extracts the
- * next character.
- * @tparam OutputChar The output type of the string.
- * @tparam ItteratorType The type of the iterator.
- * @param iterator_arg The beginning iterator.
- * @param itt_end_arg The end iterator.
- * @return An std::optional std::pair; first element is the output string,
- * second is where the iterator ended after successful reading. If the
- * conversion failed, std::nullopt.
+ * @brief Parses the next plain character or escape sequence from a range of a
+ * formatted string, without error details.
+ *
+ * See @ref formatting for the escape sequences recognised and when parsing
+ * fails.
+ *
+ * @tparam OutputChar The character type of the output string.
+ * @tparam ItteratorType The iterator type. Its value type must be a Unicode
+ * character type.
+ * @param iterator_arg The position to parse from.
+ * @param itt_end_arg The end of the range.
+ * @return The parsed output and an iterator just past the input consumed, or
+ * `std::nullopt` if parsing failed.
  */
 template <typename OutputChar, typename ItteratorType>
-requires char_type_is_unicode_c<
-             typename std::iterator_traits<ItteratorType>::value_type>
-         && is_char_type_c<OutputChar>
+    requires char_type_is_unicode_c<
+        typename std::iterator_traits<ItteratorType>::value_type>
+&& is_char_type_c<OutputChar>
 constexpr std::optional<std::pair<std::basic_string<OutputChar>, ItteratorType>>
-    next_formatted_unicode_char_no_error(
-        const ItteratorType iterator_arg,
-        const ItteratorType itt_end_arg
-    ) noexcept;
-/*!
- * @brief Takes a formateed unicode character and converts it to its true
- * representation.
- * @tparam OutputChar The output type of the string.
- * @tparam InputChar The input type of the character.
- * @param char_arg The character to be converted.
- * @return An std::expected; if the conversion was successful, a string.
- * Otherwise an error object.
+next_formatted_unicode_char_no_error(
+    const ItteratorType iterator_arg,
+    const ItteratorType itt_end_arg
+) noexcept;
+/** @} */ // end of group formatting
+// TODO: Rename ascii_cast/unchecked_ascii_cast instead?
+/** @addtogroup utilities
+ *  @{
  */
+
+ /*!
+  * @brief Casts an ASCII character to another character type, without
+  * checking it.
+  *
+  * See @ref utilities for when to use the unchecked casts.
+  *
+  * @pre char_arg is ASCII. If not, the result is just `static_cast` of its
+  * value.
+  *
+  * @tparam OutputChar The character type to cast to.
+  * @tparam InputChar The character type of the input.
+  * @param char_arg The character to cast.
+  * @return `static_cast<OutputChar>(char_arg)`.
+  */
 template <typename OutputChar, typename InputChar>
-requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
-constexpr std::
-    expected<std::basic_string<OutputChar>, from_formatted_string_error>
-    from_formatted_unicode_string(const InputChar char_arg) noexcept;
-/*!
- * @brief Takes a formateed unicode character and converts it to its true
- * representation.
- * @tparam OutputChar The output type of the string.
- * @tparam InputChar The input type of the character.
- * @param char_arg The character to be converted.
- * @return An optional; if the conversion was successful, a string. Otherwise a
- * std:nullopt.
- */
-template <typename OutputChar, typename InputChar>
-requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
-constexpr std::optional<std::basic_string<OutputChar>>
-    from_formatted_unicode_string_no_error(const InputChar char_arg) noexcept;
-/*!
- * @brief Performs a static cast from one character type to another.
- * @tparam OutputChar The output character type
- * @tparam InputChar The input character type.
- * @param char_arg The input character to cast.
- * @return The input character, after having a static_cast performed on it.
- */
-template <typename OutputChar, typename InputChar>
-requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
+    requires is_char_type_c<OutputChar>&& is_char_type_c<InputChar>
 constexpr OutputChar
-    cast_ascii(const InputChar char_arg) noexcept;
+cast_ascii(const InputChar char_arg) noexcept;
 /*!
- * @brief Appends a single character to a string, after converting it using
- * cast_ascii.
- * @tparam OutputChar The character type of the string to append the character
- * to.
- * @tparam InputChar The type of the input character.
- * @param str_arg A reference to the input string.
- * @param char_arg The character to append to str_arg.
+ * @brief Appends an ASCII character to a string of another character type,
+ * without checking it.
+ *
+ * See @ref utilities for when to use the unchecked casts.
+ *
+ * @pre char_arg is ASCII. If not, the value appended is just `static_cast` of
+ * its value.
+ *
+ * @tparam OutputChar The character type of str_arg.
+ * @tparam InputChar The character type of the input.
+ * @param str_arg The string to append to.
+ * @param char_arg The character to append.
  */
 template <typename OutputChar, typename InputChar>
-requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
+    requires is_char_type_c<OutputChar>&& is_char_type_c<InputChar>
 constexpr void
-    append_ascii(
-        std::basic_string<OutputChar>& str_arg,
-        const InputChar                char_arg
-    );
+append_ascii(
+    std::basic_string<OutputChar>& str_arg,
+    const InputChar                char_arg
+);
 /*!
- * @brief Using static_assert, converts each character in str_arg to the
- * character type of output_arg, and appends them to output_arg.
- * @tparam OutputChar The character type of the first string.
- * @tparam ArgType The string-like object type.
- * @param output_arg The string that str_arg is appended to.
- * @param str_arg The string appended to str_arg.
+ * @brief Appends an ASCII string to a string of another character type,
+ * without checking it.
+ *
+ * See @ref utilities for when to use the unchecked casts.
+ *
+ * @pre str_arg is ASCII. If not, each code unit is just `static_cast` to
+ * OutputChar.
+ *
+ * @tparam OutputChar The character type of output_arg.
+ * @tparam ArgType The type of the string-like argument. Its character type can
+ * be any character type.
+ * @param output_arg The string to append to.
+ * @param str_arg The string to append.
  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr void
+    requires is_char_type_c<OutputChar>&& is_char_type_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr void
     append_ascii(std::basic_string<OutputChar>& output_arg, ArgType str_arg);
 /*!
- * @brief Usaing a static_assert on each character, converts a string from one
- * type to another.
- * @tparam OutputChar The character type of the return string.
- * @tparam ArgType The generic string type of the input parameter, convertable
- * to a string_view.
- * @param str_arg The input string.
- * @return The converted string.
+ * @brief Casts an ASCII string to a string of another character type, without
+ * checking it.
+ *
+ * See @ref utilities for when to use the unchecked casts.
+ *
+ * @pre str_arg is ASCII. If not, each code unit is just `static_cast` to
+ * OutputChar.
+ *
+ * @tparam OutputChar The character type of the returned string.
+ * @tparam ArgType The type of the string-like argument. Its character type can
+ * be any character type.
+ * @param str_arg The string to cast.
+ * @return A new string with each code unit of str_arg cast to OutputChar.
  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-constexpr std::basic_string<OutputChar>
+    requires is_char_type_c<OutputChar>&& is_char_type_c<char_type_of_t<ArgType>>
+&& std::convertible_to<
+    ArgType,
+    std::basic_string_view<char_type_of_t<ArgType>>>
+    constexpr std::basic_string<OutputChar>
     cast_ascii(ArgType str_arg);
-/*!
- * @brief Determines whether the character given as the argument is considered
- * whitespace or not.
- * @tparam CharT The character type.
- * @param char_arg The character to check.
- * @return True if whitespace. False otherwise.
+
+/** @} */ // end of group utilities
+/** @addtogroup utilities
+ *  @{
  */
+
+ /*!
+  * @brief Checks whether a single code unit is whitespace.
+  *
+  * Which characters count depends on the character type:
+  * - `char` and `char8_t`: the six ASCII whitespace characters, space, `\t`,
+  *   `\n`, `\v`, `\f` and `\r`. A `char8_t` above 0x7F is never whitespace,
+  *   as it is only part of a code point.
+  * - `char16_t`, `char32_t` and `wchar_t`: those six, plus U+00A0, U+1680,
+  *   U+180E, U+2000–U+200B, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
+  *   A UTF-16 surrogate is never whitespace.
+  *
+  * This is the set of characters the library treats as whitespace, not the
+  * Unicode White_Space property: it includes some invisible characters such as
+  * U+200B (zero width space) and U+FEFF (byte order mark), and leaves out
+  * U+0085 (next line).
+  *
+  * @tparam CharT The character type.
+  * @param char_arg The code unit to check.
+  * @return `true` if char_arg is whitespace, `false` otherwise.
+  */
 template <typename CharT>
-requires is_char_type_c<CharT>
+    requires is_char_type_c<CharT>
 constexpr bool
-    is_whitespace(const CharT char_arg) noexcept;
+is_whitespace(const CharT char_arg) noexcept;
 
 /*!
- * @brief Represents a "focused" part of a string.
+ * @brief Describes a window into a string: a "focus", plus some context on
+ * either side of it.
  *
- * This focus is a substring of the full string, of a fixed size. On either side
- * of it are those characters surrounding the focus. These are represented by
- * the left/central/right parts.
+ * Used to show where something is in a long string, such as the position of
+ * an error, without printing the whole string. The window has three parts:
+ * the left context, the focus, and the right context. All positions and sizes
+ * are in code units, as indices into the original string.
  *
- * Two bools denote whether the left/right parts are at the start/end of the
- * original string.
+ * Create one with make_focused_string_info(), and get the window as a
+ * `std::basic_string_view` with make_focused_string().
  *
- * For example, the original string could be "abcdefghi", and a focus could be
- * "de", with the left and right parts being "bc" and "fg", respectively.
+ * Example:
+ * @code
+ * std::u8string_view str = u8"The quick brown fox";
+ * // Focus on the 'b' at index 10 (1 code unit), with up to 4 characters
+ * // either side.
+ * auto info = make_focused_string_info(str, 10, 1, 4, 4);
+ * // info.left_begin_str == 6,    info.left_str_size == 4    ("ick ")
+ * // info.central_begin_str == 10, info.central_str_size == 1 ("b")
+ * // info.right_begin_str == 11,   info.right_str_size == 4   ("rown")
+ * auto [more_on_left, more_on_right, window] = info.make_focused_string(str);
+ * // more_on_left == true, more_on_right == true, window == u8"ick brown"
+ * // So it could be shown to the user as "...ick brown...".
+ * @endcode
  */
 struct focused_string_info
 {
-    //! Whether the string on the left of the focus had more input, or whether
-    //! it was at the start of the string.
+    //! `true` if the original string has more characters before the left
+    //! context; `false` if the left context starts at the start of the string.
     bool left_had_more_input;
-    //! Where the string on the left of the focus begins.
+    //! Index of the first code unit of the left context.
     std::size_t left_begin_str;
-    //! The size of the string on the left of the focus.
+    //! Size of the left context, in code units.
     std::size_t left_str_size;
-    //! Where the focus string begins.
+    //! Index of the first code unit of the focus.
     std::size_t central_begin_str;
-    //! The size of the focus string.
+    //! Size of the focus, in code units.
     std::size_t central_str_size;
-    //! Where the string ont he right of the focus begins.
+    //! Index of the first code unit of the right context.
     std::size_t right_begin_str;
-    //! The size of the string on the right of the focus.
+    //! Size of the right context, in code units.
     std::size_t right_str_size;
-    //! Whether the string on the right of the focus had more input, or whether
-    //! it was at the end of the string.
+    //! `true` if the original string has more characters after the right
+    //! context; `false` if the right context ends at the end of the string.
     bool right_had_more_input;
     /*!
-     * @brief Creates a stuple of the focused string, build from the input
-     * str_arg.
-     * @tparam Char The character type of the input and output string.
-     * @param str_arg The original string which the focus is built from.
-     * @return Tuple; first two elements are whether the strings on the left and
-     * right of the focus are at the end of the original string. The final
-     * element is a string_view representing the focused string, together with
-     * the string on its left and right.
+     * @brief Gets the window this object describes, as a view into str_arg.
+     *
+     * @pre str_arg is the string this object was made from.
+     *
+     * @tparam Char The character type of str_arg.
+     * @param str_arg The string this object was made from.
+     * @return A tuple of left_had_more_input, right_had_more_input, and a view
+     * of the left context, focus and right context together.
      */
     template <typename Char>
     constexpr std::tuple<bool, bool, std::basic_string_view<Char>>
@@ -3435,61 +3347,92 @@ struct focused_string_info
 };
 
 /*!
- * @brief
- * @tparam T
- * @param string_view_arg
- * @param idx_to_focus_on_arg
- * @param focus_size_arg The size of the "central" character. By this, we
- * specifically mean the number of code units it requires.
- * @param maximum_left_chars_arg
- * @param maximum_right_chars_arg
- * @return
+ * @brief Works out a window into a string around a given position.
+ *
+ * The left and right contexts are limited by number of characters, not code
+ * units. For Unicode strings a character is a code point, so a context may be
+ * several code units per character; anything that cannot be decoded counts as
+ * one character per code unit. For `char` strings a character is one code
+ * unit. The contexts stop early at the start or end of the string.
+ *
+ * See focused_string_info for an example.
+ *
+ * @tparam T The character type of the string.
+ * @param string_view_arg The string to make the window into.
+ * @param idx_to_focus_on_arg Index of the first code unit of the focus. If it
+ * is past the end of the string, the end of the string is used.
+ * @param focus_size_arg The size of the focus, in code units. It is cut short
+ * if it would run past the end of the string.
+ * @param maximum_left_chars_arg The most characters to include before the
+ * focus.
+ * @param maximum_right_chars_arg The most characters to include after the
+ * focus.
+ * @return The positions and sizes of the left context, focus and right
+ * context.
  */
 template <typename T>
 [[nodiscard]]
 constexpr focused_string_info
-    make_focused_string_info(
-        const std::basic_string_view<T> string_view_arg,
-        const std::size_t               idx_to_focus_on_arg,
-        const std::size_t               focus_size_arg,
-        const std::size_t               maximum_left_chars_arg  = 8,
-        const std::size_t               maximum_right_chars_arg = 8
-    ) noexcept;
+make_focused_string_info(
+    const std::basic_string_view<T> string_view_arg,
+    const std::size_t               idx_to_focus_on_arg,
+    const std::size_t               focus_size_arg,
+    const std::size_t               maximum_left_chars_arg = 8,
+    const std::size_t               maximum_right_chars_arg = 8
+) noexcept;
+
 /*!
- * @brief Casts a char* of one type to another type.
+ * @brief Reinterprets a pointer to characters as a pointer to another
+ * character type with the same underlying type.
  *
- * It assumes that the output's type is identicail in size to the input's size.
+ * For example, `const char8_t*` to `const char*`, or `const char16_t*` to a
+ * `const wchar_t*` where `wchar_t` is 16 bits. This is a `reinterpret_cast`:
+ * no characters are copied or converted.
  *
- * @tparam To The character type of the output.
+ * @warning Because it uses `reinterpret_cast`, it cannot be used in a constant
+ * expression, despite being `constexpr`. Reading through the result is only
+ * well-defined when To is `char` (or `unsigned char`), which may alias any
+ * type. Reading through it as any other type, for example `const char8_t*`
+ * from a `const char*`, breaks the strict aliasing rule. It usually works in
+ * practice, but is undefined behaviour.
+ *
+ * @tparam To The character type to cast to.
  * @tparam FromChar The character type of the input.
- * @param ptr_arg A pointer to a dynamically allocated character array.
- * @return A version of ptr_arg, with the characters casted to To.
+ * @param ptr_arg The pointer to cast.
+ * @return ptr_arg, as a `const To*`.
  */
 template <typename To, typename FromChar>
-requires is_char_type_c<To> && is_char_type_c<FromChar>
-         && char_convertible_to_c<FromChar, To>
+    requires is_char_type_c<To>&& is_char_type_c<FromChar>
+&& char_convertible_to_c<FromChar, To>
 constexpr const To*
-    cast_char_ptr(const FromChar* ptr_arg) noexcept;
+cast_char_ptr(const FromChar* ptr_arg) noexcept;
 /*!
- * @brief Creates a string_view representation of the argument str_arg, but with
- * the characters reinterpreted to the output character type.
+ * @brief Views a string as a string of another character type with the same
+ * underlying type, without copying it.
  *
- * The output character type's size must be identical to the input character
- * type's size.
+ * For example, a `std::u8string` viewed as a `std::string_view`. The view
+ * refers to the same characters as str_arg, using cast_char_ptr().
  *
- * @tparam To The output character type.
- * @tparam StringLike The type of the string-like argukment.
- * @param str_arg The string-like input.
- * @return The created string_view represntation of str_arg.
+ * @warning The same limits as cast_char_ptr() apply: it cannot be used in a
+ * constant expression, and reading through the view is only well-defined
+ * when To is `char`. The view does not own the characters, so str_arg must
+ * outlive it.
+ *
+ * @tparam To The character type of the view.
+ * @tparam StringLike The type of the string-like argument.
+ * @param str_arg The string to view.
+ * @return A view of str_arg's characters as To.
  */
 template <typename To, typename StringLike>
-requires is_char_type_c<To> && is_char_type_c<char_type_of_t<StringLike>>
-         && char_convertible_to_c<char_type_of_t<StringLike>, To>
-         && std::convertible_to<
-             StringLike,
-             std::basic_string_view<char_type_of_t<StringLike>>>
-constexpr std::basic_string_view<To>
+    requires is_char_type_c<To>&& is_char_type_c<char_type_of_t<StringLike>>
+&& char_convertible_to_c<char_type_of_t<StringLike>, To>
+&& std::convertible_to<
+    StringLike,
+    std::basic_string_view<char_type_of_t<StringLike>>>
+    constexpr std::basic_string_view<To>
     cast_string_view(const StringLike& str_arg) noexcept;
+
+/** @} */ // end of group utilities
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 // ---- Internal namespace definitions
@@ -7549,7 +7492,6 @@ constexpr std::size_t
     using namespace std;
     using InputChar  = char_type_of_t<ArgType>;
     auto   str_as_sv = basic_string_view<InputChar>(str_arg);
-    size_t idx       = 0;
     if constexpr (same_as<InputChar, char8_t>)
     {
         size_t count = 0;
@@ -7566,10 +7508,7 @@ constexpr std::size_t
         for (const auto& char_var : str_as_sv)
         {
             const char16_t var_as_u16  = static_cast<char16_t>(char_var);
-            count                     += not internal::is_surrogate(var_as_u16)
-                             || internal::is_low_surrogate(var_as_u16)
-                                             ? 0
-                                             : 1;
+            count += internal::is_low_surrogate(var_as_u16) ? 0 : 1;
         }
         return count;
     }
@@ -9849,7 +9788,7 @@ constexpr std::conditional_t<
          forward_scan_result_t<pair<char32_t, size_t>>,
          optional<pair<char32_t, size_t>>>;
     auto next_from_u8string_function
-        = [&](const T iterator_arg, const T itt_end_arg) -> rv_t
+        = [&](const auto iterator_arg, const auto itt_end_arg) -> rv_t
     {
         auto       local_iterator{iterator_arg};
         const auto byte_1{*local_iterator};
