@@ -661,7 +661,7 @@ public:
          */
         generic_error
     };
-private:
+public:
     //! Enum error code.
     basic_unicode_error_code _code;
     //! Stores UTF-8 bytes.
@@ -3461,12 +3461,12 @@ public:
      * u8_code_points_arg represents.
      * @return basic_unicode_error representation of the error.
      */
-    static constexpr basic_unicode_error
-        overlong_encoding(
-            const std::array<char8_t, 4>& u8_code_points_arg,
-            const std::uint8_t            code_points_encountered_arg,
-            const char32_t                char32_character_arg
-        ) noexcept;
+  //  static constexpr basic_unicode_error
+   //     overlong_encoding(
+   //         const std::array<char8_t, 4>& u8_code_points_arg,
+    //        const std::uint8_t            code_points_encountered_arg,
+    //        const char32_t                char32_character_arg
+    //    ) noexcept;
     /*!
      * @brief Constructor representing a set of UTF-8 bytes converted to a
      * Unicode scalar value that is invalid..
@@ -3720,10 +3720,13 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
-            basic_unicode_error_factory::overlong_encoding(
+            basic_unicode_error(
+                basic_unicode_error::basic_unicode_error_code::overlong_encoding,
                 u8_code_points_arg,
+                char32_character_arg,
                 code_points_encountered_arg,
-                char32_character_arg
+                { u'\0', u'\0' },
+                character_type_enum::utf8
             )
         );
     }
@@ -8262,7 +8265,7 @@ constexpr std::basic_string_view<To>
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
-constexpr basic_unicode_error
+/*constexpr basic_unicode_error
     basic_unicode_error_factory::overlong_encoding(
         const std::array<char8_t, 4>& u8_code_points_arg,
         const std::uint8_t            code_points_encountered_arg,
@@ -8277,7 +8280,7 @@ constexpr basic_unicode_error
         {u'\0', u'\0'},
         character_type_enum::utf8
     );
-}
+}*/
 
 constexpr basic_unicode_error
     basic_unicode_error_factory::invalid_utf32_code_point_after_utf8_conversion(
@@ -8385,10 +8388,13 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
-        basic_unicode_error_factory::overlong_encoding(
+        basic_unicode_error(
+            basic_unicode_error::basic_unicode_error_code::overlong_encoding,
             u8_code_points_arg,
+            char32_character_arg,
             code_points_encountered_arg,
-            char32_character_arg
+            { u'\0', u'\0' },
+            character_type_enum::utf8
         )
     );
 }
