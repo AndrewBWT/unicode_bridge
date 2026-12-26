@@ -87,59 +87,42 @@ main()
             << unicode_print(result.error().message(str_to_convert))
             << "\"" << std::endl;
 
-        // Many functions in unicode_bridge have different forms.
-        // This appends the result to an already existing string. The result
-        // type is a std::optional<unicode_conversion_error>.
+        // Each conversion also has an append form, which appends to an
+        // existing string. It returns an append_result: whether conversion
+        // succeeded, and how many code units were appended.
         u16string str_to_append_to = u"hello";
         str_to_convert = u8"😀";
-        optional<unicode_conversion_error> result_2
+        append_result result_2
             = unicode_conversion_append(str_to_convert, str_to_append_to);
         std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-            << "\" was successfully appended to a UTF-16 string, "
-            "producing \""
+            << "\" was " << (result_2.succeeded ? "" : "not ")
+            << "appended to a UTF-16 string, adding "
+            << result_2.code_units_written << " code units and producing \""
             << unicode_print(str_to_append_to) << "\"" << std::endl;
-        // There is also a basic version that does not create an error
-        // message, only an std::optional string result.
+        // If you don't need the error, to_optional turns the result into a
+        // std::optional.
         str_to_convert = u8"hello! 😀";
         std::optional<u16string> result_3
-            = unicode_conversion_no_error<char16_t>(str_to_convert);
+            = to_optional(unicode_conversion<char16_t>(str_to_convert));
         std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
             << "\" was successfully converted to UTF-16, producing \""
             << unicode_print(result_3.value()) << "\"" << std::endl;
-        // And one that doesn't produce an error, and appends. The result
-        // type is an optional size_t; on failure, it contains the number of
-        // code units appended to the output string.
-        str_to_append_to = u"hello";
-        str_to_convert = u8"😀";
-        optional<size_t> result_4 = unicode_conversion_append_no_error(
-            str_to_convert, str_to_append_to
-        );
-        std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-            << "\" was successfully appended to a UTF-16 string, "
-            "producing \""
-            << unicode_print(str_to_append_to) << "\"" << std::endl;
-
-        // There are also versions which produce exceptions instead of
-        // errors.
-        str_to_convert = u8"hello! 😀";
-        u16string result_5
-            = unicode_conversion_with_exception<char16_t>(str_to_convert);
-        std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-            << "\" was successfully converted to UTF-16, producing \""
-            << unicode_print(result_5) << "\"" << std::endl;
-        // And an append version, which returns void. The number of code
-        // points written are contained in the exception thrown.
-        str_to_append_to = u"hello";
-        str_to_convert = u8"😀";
-        unicode_conversion_append_with_exception(
-            str_to_convert, str_to_append_to
-        );
-        std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-            << "\" was successfully appended to a UTF-16 string, "
-            "producing \""
-            << unicode_print(str_to_append_to) << "\"" << std::endl;
-        // Finally, there are single character overloads of all of these.
-        // Below we show the basic version.
+        // And value_or_throw returns the value, or throws a
+        // unicode_bridge_exception holding the error.
+        try
+        {
+            str_to_convert = u8"hello! 😀";
+            u16string result_4
+                = value_or_throw(unicode_conversion<char16_t>(str_to_convert));
+            std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
+                << "\" was successfully converted to UTF-16, producing \""
+                << unicode_print(result_4) << "\"" << std::endl;
+        }
+        catch (const unicode_bridge_exception<unicode_conversion_error>& e)
+        {
+            std::cout << e.what() << std::endl;
+        }
+        // Finally, every function also accepts a single character.
         char32_t                                      char_to_convert = U'😀';
         expected<u16string, unicode_conversion_error> result_6
             = unicode_conversion<char16_t>(char_to_convert);

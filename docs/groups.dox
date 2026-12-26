@@ -15,23 +15,19 @@
  * position of the problem and how many characters had been converted before
  * it; see unicode_to_ascii_error.
  *
- * The single-character overloads return a `std::string` rather than a `char`,
- * to mirror the string overloads; on success it contains exactly one character.
+ * A single character is converted as a one-character string, so the result is
+ * a `std::string` containing exactly one character.
  *
- * The variants differ only in how they return the result and report failure:
+ * There are two functions:
+ * - convert_unicode_to_ascii() returns the converted string in a
+ *   `std::expected`, or the error describing why conversion failed.
+ * - convert_unicode_to_ascii_append() appends to an existing `std::string` instead,
+ *   and returns an append_result: whether conversion succeeded, and how many
+ *   code units were appended. If conversion fails part way through, the
+ *   characters converted before the failure have already been appended.
  *
- * | Function | On success | On failure |
- * |----------|------------|------------|
- * | convert_unicode_to_ascii() | the string (in a `std::expected`) | a unicode_to_ascii_error (in the `std::expected`) |
- * | convert_unicode_to_ascii_append() | result appended; returns `std::nullopt` | partial result appended; returns a unicode_to_ascii_error |
- * | convert_unicode_to_ascii_no_error() | the string (in a `std::optional`) | `std::nullopt` |
- * | convert_unicode_to_ascii_append_no_error() | result appended; returns `std::nullopt` | partial result appended; returns the number of characters appended before the failure |
- * | convert_unicode_to_ascii_with_exception() | the string | throws unicode_bridge_exception<unicode_to_ascii_error> |
- * | convert_unicode_to_ascii_append_with_exception() | result appended | partial result appended; throws unicode_bridge_exception<unicode_to_ascii_error> |
- *
- * The `_append` variants append to an existing `std::string` instead of
- * returning a new one. If conversion fails part way through, the characters
- * converted before the failure have already been appended.
+ * To get a `std::optional` instead of a `std::expected`, use to_optional(). To
+ * throw a unicode_bridge_exception on failure instead, use value_or_throw().
  */
 
 /**
@@ -53,24 +49,19 @@
  * U+007F). The error records where the problem was and how many characters
  * had been converted before it; see ascii_to_unicode_error.
  *
- * The single-character overloads return a string rather than a single
- * character, to mirror the string overloads; on success it contains exactly
- * one character.
+ * A single character is converted as a one-character string, so the result is
+ * a string containing exactly one character.
  *
- * The variants differ only in how they return the result and report failure:
+ * There are two functions:
+ * - convert_ascii_to_unicode() returns the converted string in a
+ *   `std::expected`, or the error describing why conversion failed.
+ * - convert_ascii_to_unicode_append() appends to an existing
+ *   `std::basic_string<OutputChar>` instead, and returns an append_result: whether conversion succeeded, and how many
+ *   code units were appended. If conversion fails part way through, the
+ *   characters converted before the failure have already been appended.
  *
- * | Function | On success | On failure |
- * |----------|------------|------------|
- * | convert_ascii_to_unicode() | the string (in a `std::expected`) | an ascii_to_unicode_error (in the `std::expected`) |
- * | convert_ascii_to_unicode_append() | result appended; returns `std::nullopt` | partial result appended; returns an ascii_to_unicode_error |
- * | convert_ascii_to_unicode_no_error() | the string (in a `std::optional`) | `std::nullopt` |
- * | convert_ascii_to_unicode_append_no_error() | result appended; returns `std::nullopt` | partial result appended; returns the number of characters appended before the failure |
- * | convert_ascii_to_unicode_with_exception() | the string | throws unicode_bridge_exception<ascii_to_unicode_error> |
- * | convert_ascii_to_unicode_append_with_exception() | result appended | partial result appended; throws unicode_bridge_exception<ascii_to_unicode_error> |
- *
- * The `_append` variants append to an existing `std::basic_string<OutputChar>`
- * instead of returning a new one. If conversion fails part way through, the
- * characters converted before the failure have already been appended.
+ * To get a `std::optional` instead of a `std::expected`, use to_optional(). To
+ * throw a unicode_bridge_exception on failure instead, use value_or_throw().
  */
 
 /**
@@ -95,27 +86,23 @@
  * the problem was and how many characters had been converted before it; see
  * unicode_conversion_error.
  *
- * The single-character overloads succeed only if that one character is a
- * complete, valid code point on its own. This rules out many `char8_t` and
+ * A single character is converted as a one-character string, so it succeeds
+ * only if that one character is a complete, valid code point on its own. This rules out many `char8_t` and
  * `char16_t` values: any UTF-8 lead or continuation byte (U+0080 and above
  * need more than one byte), and any UTF-16 surrogate. They return a string
  * rather than a single character, because the result may need more than one
  * code unit (for example U+1F600 as `char16_t` is a surrogate pair).
  *
- * The variants differ only in how they return the result and report failure:
+ * There are two functions:
+ * - unicode_conversion() returns the converted string in a `std::expected`,
+ *   or the error describing why conversion failed.
+ * - unicode_conversion_append() appends to an existing
+ *   `std::basic_string<OutputChar>` instead, and returns an append_result: whether conversion succeeded, and how many
+ *   code units were appended. If conversion fails part way through, the
+ *   characters converted before the failure have already been appended.
  *
- * | Function | On success | On failure |
- * |----------|------------|------------|
- * | unicode_conversion() | the string (in a `std::expected`) | a unicode_conversion_error (in the `std::expected`) |
- * | unicode_conversion_append() | result appended; returns `std::nullopt` | partial result appended; returns a unicode_conversion_error |
- * | unicode_conversion_no_error() | the string (in a `std::optional`) | `std::nullopt` |
- * | unicode_conversion_append_no_error() | result appended; returns `std::nullopt` | partial result appended; returns the number of code units appended before the failure |
- * | unicode_conversion_with_exception() | the string | throws unicode_bridge_exception<unicode_conversion_error> |
- * | unicode_conversion_append_with_exception() | result appended | partial result appended; throws unicode_bridge_exception<unicode_conversion_error> |
- *
- * The `_append` variants append to an existing `std::basic_string<OutputChar>`
- * instead of returning a new one. If conversion fails part way through, the
- * characters converted before the failure have already been appended.
+ * To get a `std::optional` instead of a `std::expected`, use to_optional(). To
+ * throw a unicode_bridge_exception on failure instead, use value_or_throw().
  */
 
 /**
@@ -147,6 +134,20 @@
 /**
  * @defgroup utilities Utilities
  * @brief Helper functions for working with Unicode strings.
+ *
+ * ## Unchecked ASCII casts
+ *
+ * cast_ascii() and append_ascii() copy characters between character types
+ * with a plain `static_cast`, one code unit at a time. They are for text you
+ * already know is ASCII, such as string literals in your own code, where
+ * convert_ascii_to_unicode() or convert_unicode_to_ascii() would add a check
+ * that can never fail.
+ *
+ * @warning Nothing is checked. If a character is outside the ASCII range, the
+ * result is that value cast to the output type, not a conversion. For
+ * example, U+00E9 as `char16_t` becomes the single byte 0xE9 (not valid
+ * UTF-8) when cast to `char8_t`, and U+1F600 as `char32_t` becomes 0x00. Use
+ * the checked conversion functions for input you do not control.
  */
 
 /**
@@ -173,16 +174,9 @@
  *   success, advances `iterator_arg` past it. On failure `iterator_arg` is not
  *   changed.
  *
- * Each form has three variants for reporting failure:
- *
- * | Function | On success | On failure |
- * |----------|------------|------------|
- * | next_char32() | code point and code-unit count (in a `std::expected`) | a next_char32_error (in the `std::expected`) |
- * | next_char32_no_error() | code point and code-unit count (in a `std::optional`) | `std::nullopt` |
- * | next_char32_with_exception() | code point and code-unit count | throws unicode_bridge_exception<next_char32_error> |
- * | next_char32_and_increment_iterator() | code point (in a `std::expected`); iterator advanced | a next_char32_error (in the `std::expected`) |
- * | next_char32_and_increment_iterator_no_error() | code point (in a `std::optional`); iterator advanced | `std::nullopt` |
- * | next_char32_and_increment_iterator_with_exception() | code point; iterator advanced | throws unicode_bridge_exception<next_char32_error> |
+ * To get a `std::optional` instead of a `std::expected`, use to_optional(). To
+ * throw a unicode_bridge_exception<next_char32_error> on failure instead, use
+ * value_or_throw().
  */
 
 /**
@@ -215,16 +209,9 @@
  *   that repeated calls walk backwards through the range. On failure
  *   `iterator_arg` is not changed.
  *
- * Each form has three variants for reporting failure:
- *
- * | Function | On success | On failure |
- * |----------|------------|------------|
- * | prev_char32() | code point and code-unit count (in a `std::expected`) | a prev_char32_error (in the `std::expected`) |
- * | prev_char32_no_error() | code point and code-unit count (in a `std::optional`) | `std::nullopt` |
- * | prev_char32_with_exception() | code point and code-unit count | throws unicode_bridge_exception<prev_char32_error> |
- * | prev_char32_and_decrement_iterator() | code point (in a `std::expected`); iterator moved back | a prev_char32_error (in the `std::expected`) |
- * | prev_char32_and_decrement_iterator_no_error() | code point (in a `std::optional`); iterator moved back | `std::nullopt` |
- * | prev_char32_and_decrement_iterator_with_exception() | code point; iterator moved back | throws unicode_bridge_exception<prev_char32_error> |
+ * To get a `std::optional` instead of a `std::expected`, use to_optional(). To
+ * throw a unicode_bridge_exception<prev_char32_error> on failure instead, use
+ * value_or_throw().
  */
 
 /**
@@ -292,8 +279,7 @@
  *
  * ## Parsing a formatted string
  *
- * from_formatted_unicode_string() and from_formatted_unicode_string_no_error()
- * do the reverse: they read a string containing escape sequences and return
+ * from_formatted_unicode_string() does the reverse: they read a string containing escape sequences and return
  * the characters it describes. The output character type is given by the
  * first template argument, `OutputChar`.
  *
@@ -341,10 +327,10 @@
  * string formatted by to_formatted_unicode_string() be parsed back into the
  * same character type unchanged, even where it was not valid Unicode.
  *
- * | Function | On success | On failure |
- * |----------|------------|------------|
- * | from_formatted_unicode_string() | the string (in a `std::expected`) | a from_formatted_string_error (in the `std::expected`) |
- * | from_formatted_unicode_string_no_error() | the string (in a `std::optional`) | `std::nullopt` |
+ * On failure, from_formatted_unicode_string() returns a from_formatted_string_error in the
+ * `std::expected`. Use to_optional() to get a `std::optional` instead, or
+ * value_or_throw() to throw a
+ * unicode_bridge_exception<from_formatted_string_error> on failure.
  *
  * Passing a single character is the same as passing a one-character string.
  * As a lone backslash is an error, this only succeeds for a character that is
@@ -352,8 +338,7 @@
  *
  * ## Parsing one character at a time
  *
- * next_formatted_unicode_char() and next_formatted_unicode_char_no_error()
- * parse a single item from a range of a formatted string: either one plain
+ * next_formatted_unicode_char() parses a single item from a range of a formatted string: either one plain
  * code point or one complete escape sequence, following the rules above. They
  * take the current position (`iterator_arg`) and the end of the range
  * (`itt_end_arg`), and return the parsed output together with an iterator just
@@ -366,8 +351,8 @@
  * `iterator_arg` is already equal to `itt_end_arg`. Positions in the error
  * are counted from `iterator_arg`, not from the start of the whole string.
  *
- * | Function | On success | On failure |
- * |----------|------------|------------|
- * | next_formatted_unicode_char() | output and next iterator (in a `std::expected`) | a from_formatted_string_error (in the `std::expected`) |
- * | next_formatted_unicode_char_no_error() | output and next iterator (in a `std::optional`) | `std::nullopt` |
+ * On failure, next_formatted_unicode_char() returns a from_formatted_string_error in the
+ * `std::expected`. Use to_optional() to get a `std::optional` instead, or
+ * value_or_throw() to throw a
+ * unicode_bridge_exception<from_formatted_string_error> on failure.
  */
