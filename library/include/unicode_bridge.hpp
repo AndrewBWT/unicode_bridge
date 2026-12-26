@@ -3367,13 +3367,6 @@ struct forward_scan_unicode_error_factory
 {
 
     static constexpr forward_scan_unicode_error
-        truncated_sequence(
-            const std::array<char8_t, 4>& code_points_arg,
-            const forward_scan_unicode_error::truncated_sequence_sub_error
-                truncated_sequence_error_enum_arg
-        ) noexcept;
-
-    static constexpr forward_scan_unicode_error
         invalid_continuation_byte(
             const std::array<char8_t, 4>& u8_code_points_arg,
             const forward_scan_unicode_error::
@@ -8046,7 +8039,7 @@ UNICODE_BRIDGE_INTERNAL_NS_BEGIN
     );
 }*/
 
-constexpr forward_scan_unicode_error
+/*constexpr forward_scan_unicode_error
     forward_scan_unicode_error_factory::truncated_sequence(
         const std::array<char8_t, 4>& code_points_arg,
         const forward_scan_unicode_error::truncated_sequence_sub_error
@@ -8062,7 +8055,7 @@ constexpr forward_scan_unicode_error
             .character_type = character_type_enum::utf8
         }
     );
-}
+}*/
 
 constexpr forward_scan_unicode_error
     forward_scan_unicode_error_factory::invalid_continuation_byte(
@@ -9498,14 +9491,17 @@ constexpr std::conditional_t<
                             sub_error_offsets[code_point_size - 2]
                             + (code_units_processed_remaining - 1)
                             );
-                    return unexpected(
-                        forward_scan_unicode_error_factory::truncated_sequence(
-                            u8_units_to_arr(
+                    return unexpected(forward_scan_unicode_error(
+                        forward_scan_unicode_error::forward_scan_unicode_error_code::
+                        truncated_sequence,
+                        basic_unicode_error{
+                            .u8_code_points = u8_units_to_arr(
                                 local_iterator, code_units_processed_remaining
                             ),
-                            sub_error
-                        )
-                    );
+                            .auxillery_data = std::to_underlying(sub_error),
+                            .character_type = character_type_enum::utf8
+                        }
+                    ));
                 }
                 else
                 {

@@ -656,20 +656,41 @@ std::vector<std::pair<std::basic_string<CharT>, std::string>>
     return rv;
 }
 
-inline unicode_bridge::forward_scan_unicode_error mk_invalid_leading_byte (const char8_t invalid_byte_arg)
-    {
+inline unicode_bridge::forward_scan_unicode_error
+    mk_invalid_leading_byte(
+        const char8_t invalid_byte_arg
+    )
+{
     using namespace unicode_bridge;
-        return forward_scan_unicode_error
-        {
-            forward_scan_unicode_error::forward_scan_unicode_error_code::
-                invalid_leading_byte,
-                basic_unicode_error
-            {
-                .u8_code_points = { invalid_byte_arg },
-                .character_type = character_type_enum::utf8
-            }
-        };
-    }
+    return forward_scan_unicode_error{
+        forward_scan_unicode_error::forward_scan_unicode_error_code::
+            invalid_leading_byte,
+        basic_unicode_error{
+                            .u8_code_points = {invalid_byte_arg},
+                            .character_type = character_type_enum::utf8
+        }
+    };
+}
+
+inline unicode_bridge::forward_scan_unicode_error
+    mk_truncated_sequence(
+        const std::array<char8_t, 4>& chars_arg,
+        const unicode_bridge::forward_scan_unicode_error::
+            truncated_sequence_sub_error sub_error_arg
+    )
+{
+    using namespace unicode_bridge;
+    return forward_scan_unicode_error(
+        forward_scan_unicode_error::forward_scan_unicode_error_code::
+        truncated_sequence,
+        basic_unicode_error{
+            .u8_code_points
+            = chars_arg,
+            .auxillery_data = std::to_underlying(sub_error_arg),
+            .character_type = character_type_enum::utf8
+        }
+    );
+}
 
 template <typename CharT>
 std::vector<std::tuple<
@@ -703,16 +724,14 @@ std::vector<std::tuple<
     };
     auto mk_invalid_leading_byte = [](const char8_t invalid_byte_arg)
     {
-            return forward_scan_unicode_error
-            {
-                forward_scan_unicode_error::forward_scan_unicode_error_code::
-                    invalid_leading_byte,
-                    basic_unicode_error
-                {
-                    .u8_code_points = { invalid_byte_arg },
-                    .character_type = character_type_enum::utf8
-                }
-            };
+        return forward_scan_unicode_error{
+            forward_scan_unicode_error::forward_scan_unicode_error_code::
+                invalid_leading_byte,
+            basic_unicode_error{
+                                .u8_code_points = {invalid_byte_arg},
+                                .character_type = character_type_enum::utf8
+            }
+        };
     };
     initializer_list<tuple<u8string, unicode_to_ascii_error, string>>
         invalid_u8_errors = {
@@ -722,27 +741,23 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xFE}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFE)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFE)), 0
              ), ""},
             {mk_unicode<char8_t>({0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, mk_invalid_leading_byte(static_cast<char8_t>(0x80)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0x80)), 0
              ), ""},
             {mk_unicode<char8_t>({0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xBF)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xBF)), 0
              ), ""},
             {u8string(u8"abc").append(mk_unicode<char8_t>({0xFF}, u8"def")),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 3, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)
-                 ), 3
+                 3, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)), 3
              ), "abc"},
             {mk_unicode<char8_t>({0xC2}),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_2_found_1
@@ -750,7 +765,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE2}),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_3_found_1
@@ -758,7 +773,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x80}),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       u8'\0',
@@ -769,7 +784,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0}),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_4_found_1
@@ -777,7 +792,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90}),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       u8'\0',
@@ -788,7 +803,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -2309,37 +2324,28 @@ std::vector<std::tuple<
         invalid_u8_errors = {
             {mk_unicode<char8_t>({0xFF}, u8"hello"),
              unicode_conversion_error(
-                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)), 0
              ), u8""},
             {mk_unicode<char8_t>({0xFE}, u8"hello"),
              unicode_conversion_error(
-                 0, mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xFE)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFE)), 0
              ), u8""},
             {mk_unicode<char8_t>({0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, mk_invalid_leading_byte(
-                     static_cast<char8_t>(0x80)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0x80)), 0
              ), u8""},
             {mk_unicode<char8_t>({0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xBF)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xBF)), 0
              ), u8""},
             {u8string(u8"abc").append(mk_unicode<char8_t>({0xFF}, u8"def")),
              unicode_conversion_error(
-                 3, mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xFF)
-                 ), 3
+                 3, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)), 3
              ), u8"abc"},
 
             {mk_unicode<char8_t>({0xC2}, u8""),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_2_found_1
@@ -2347,7 +2353,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE2}, u8""),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_3_found_1
@@ -2355,7 +2361,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE2, 0x80}, u8""),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       u8'\0',
@@ -2366,7 +2372,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0}, u8""),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_4_found_1
@@ -2374,7 +2380,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0, 0x90}, u8""),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       u8'\0',
@@ -2385,7 +2391,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80}, u8""),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -3586,52 +3592,38 @@ std::vector<std::tuple<
             // invalid leading byte at offset 0
             {mk_unicode<char8_t>({0xFF}),
              0, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xFF)
-                 )
+                 mk_invalid_leading_byte(static_cast<char8_t>(0xFF))
              )},
             {mk_unicode<char8_t>({0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     static_cast<char8_t>(0x80)
-                 )
+                 mk_invalid_leading_byte(static_cast<char8_t>(0x80))
              )},
             {mk_unicode<char8_t>({0xBF}),
              0, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xBF)
-                 )
+                 mk_invalid_leading_byte(static_cast<char8_t>(0xBF))
              )},
             {mk_unicode<char8_t>({0xFF}),
              0, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xFF)
-                 )
+                 mk_invalid_leading_byte(static_cast<char8_t>(0xFF))
              )},
             // invalid leading byte mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xFF}),
              1, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xFF)
-                 )
+                 mk_invalid_leading_byte(static_cast<char8_t>(0xFF))
              )},
             {u8string(u8"ab") + mk_unicode<char8_t>({0x80}),
              2, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     static_cast<char8_t>(0x80)
-                 )
+                 mk_invalid_leading_byte(static_cast<char8_t>(0x80))
              )},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xFE}),
              3, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     static_cast<char8_t>(0xFE)
-                 )
+                 mk_invalid_leading_byte(static_cast<char8_t>(0xFE))
              )},
 
             // truncated sequence at offset 0
             {mk_unicode<char8_t>({0xC2}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_2_found_1
@@ -3639,7 +3631,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xE2}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_3_found_1
@@ -3647,7 +3639,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xE2, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       u8'\0',
@@ -3658,7 +3650,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF0}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_4_found_1
@@ -3666,7 +3658,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF0, 0x90}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       u8'\0',
@@ -3677,7 +3669,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -3689,7 +3681,7 @@ std::vector<std::tuple<
             // truncated sequence mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC2}),
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_2_found_1
@@ -3697,7 +3689,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE2, 0x80}),
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       u8'\0',
@@ -3708,7 +3700,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::truncated_sequence(
+                 mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -3972,89 +3964,63 @@ std::vector<std::tuple<
             // advance into the middle of a 2-byte sequence
             {u8"£",
              1, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0xA3)
-                 )
+                 mk_invalid_leading_byte(char8_t(0xA3))
              )},
 
             // advance into the middle of a 3-byte sequence
             {u8"→",
              1, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x86)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x86))
              )},
             {u8"→",
              2, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x92)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x92))
              )},
 
             // advance into the middle of a 4-byte sequence
             {u8"𝄞",
              1, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x9D)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x9D))
              )},
             {u8"𝄞",
              2, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x84)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x84))
              )},
             {u8"𝄞",
              3, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x9E)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x9E))
              )},
 
             // advance past ASCII into middle of multibyte
             {u8"a£",
              2, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0xA3)
-                 )
+                 mk_invalid_leading_byte(char8_t(0xA3))
              )},
             {u8"a→",
              2, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x86)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x86))
              )},
             {u8"a→",
              3, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x92)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x92))
              )},
             {u8"a𝄞",
              2, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x9D)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x9D))
              )},
 
             // advance past a valid multibyte into middle of another
             {u8"£→",
              3, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x86)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x86))
              )},
             {u8"→𝄞",
              4, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x9D)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x9D))
              )},
             {u8"→𝄞",
              5, next_char32_error_factory::mk_forward_error(
-                 mk_invalid_leading_byte(
-                     char8_t(0x84)
-                 )
+                 mk_invalid_leading_byte(char8_t(0x84))
              )},
     };
 
@@ -5870,8 +5836,7 @@ std::vector<std::tuple<
         input_output_pairs_u8 = {
             {u8"hello" + mk_unicode<char8_t>({0xFF}),
              from_formatted_string_error_factory::invalid_unicode_char(
-                 5, mk_invalid_leading_byte(0xFF),
-             output_type
+                 5, mk_invalid_leading_byte(0xFF), output_type
              ), u8"The 6th code unit (0xFF) in the UTF-8 input (\"hello\\xFF\") "
              u8"passed to the function was found to be an invalid leading "
              u8"byte. A valid leading "
@@ -5905,9 +5870,7 @@ std::vector<std::tuple<
             {u8"hello\\" + mk_unicode<char8_t>({0xFF}),
              from_formatted_string_error_factory::
                  escape_char_then_unable_to_extract_unicode(
-                     5, mk_invalid_leading_byte(
-                         0xFF
-                     ), output_type
+                     5, mk_invalid_leading_byte(0xFF), output_type
                  ), u8"The 6th code unit is a backslash, which begins an escape "
              u8"sequence. However, the character immediately following it "
              u8"could not be decoded. The 7th code unit (0xFF) in the UTF-8 "
@@ -6010,11 +5973,7 @@ std::vector<std::tuple<
             {u8"hello\\xF" + mk_unicode<char8_t>({0xFF}),
              from_formatted_string_error_factory::
                  reading_hex_unable_to_extract_unicode(
-                     5, mk_invalid_leading_byte(
-                         0xFF
-                     ), "F",
-             1, 2,
-             output_type
+                     5, mk_invalid_leading_byte(0xFF), "F", 1, 2, output_type
                  ), u8"The escape sequence '\\x' beginning at the 6th code unit must "
              u8"be followed by exactly two hexadecimal digits. However, after "
              u8"one hexadecimal digit (\"F\") was read, the next character "
@@ -7682,9 +7641,7 @@ std::vector<std::tuple<
     vector<tuple<unicode_conversion_error, u8string, optional<u8string>>>
         u8_input_output_pairs = {
             {unicode_conversion_error(
-                 10, mk_invalid_leading_byte(
-                     char8_t(0xF8)
-                 ), 0
+                 10, mk_invalid_leading_byte(char8_t(0xF8)), 0
              ), u8"The 11th code unit (0xF8) in the UTF-8 input "
              u8"passed to the function was found to be an invalid leading "
              u8"byte. A valid leading "
@@ -7699,7 +7656,7 @@ std::vector<std::tuple<
              u8"begin a sequence representing a valid Unicode scalar "
              u8"value, and the function was terminated.", std::nullopt},
             {unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::truncated_sequence(
+                 0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_2_found_1
@@ -7718,7 +7675,7 @@ std::vector<std::tuple<
              u8"Unicode "
              u8"scalar value, and the function was terminated.", u8"A very long string that will be cut off at the end"},
             {unicode_conversion_error(
-                 17, forward_scan_unicode_error_factory::truncated_sequence(
+                 17, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_3_found_1
@@ -7738,7 +7695,7 @@ std::vector<std::tuple<
              u8"scalar "
              u8"value, and the function was terminated.", u8"Cutoff at the start"},
             {unicode_conversion_error(
-                 14, forward_scan_unicode_error_factory::truncated_sequence(
+                 14, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
                          expected_4_found_1
@@ -7759,7 +7716,7 @@ std::vector<std::tuple<
              u8"scalar "
              u8"value, and the function was terminated.", u8"Cutoff    in the middle       but nowhere else"},
             {unicode_conversion_error(
-                 8, forward_scan_unicode_error_factory::truncated_sequence(
+                 8, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       u8'\0',
@@ -7781,7 +7738,7 @@ std::vector<std::tuple<
              u8"valid Unicode scalar value, and the function was "
              u8"terminated.", u8"maximum size12345"},
             {unicode_conversion_error(
-                 8, forward_scan_unicode_error_factory::truncated_sequence(
+                 8, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       u8'\0',
@@ -7803,7 +7760,7 @@ std::vector<std::tuple<
              u8"valid Unicode scalar value, and the function was "
              u8"terminated.", u8"maximum sizé12345"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::truncated_sequence(
+                 10, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
