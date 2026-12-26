@@ -656,6 +656,21 @@ std::vector<std::pair<std::basic_string<CharT>, std::string>>
     return rv;
 }
 
+inline unicode_bridge::forward_scan_unicode_error mk_invalid_leading_byte (const char8_t invalid_byte_arg)
+    {
+    using namespace unicode_bridge;
+        return forward_scan_unicode_error
+        {
+            forward_scan_unicode_error::forward_scan_unicode_error_code::
+                invalid_leading_byte,
+                basic_unicode_error
+            {
+                .u8_code_points = { invalid_byte_arg },
+                .character_type = character_type_enum::utf8
+            }
+        };
+    }
+
 template <typename CharT>
 std::vector<std::tuple<
     std::basic_string<CharT>,
@@ -686,36 +701,43 @@ std::vector<std::tuple<
                  non_ascii_character_found_from_utf32(U'ℝ', 2, true, 0),
              "aa"}
     };
+    auto mk_invalid_leading_byte = [](const char8_t invalid_byte_arg)
+    {
+            return forward_scan_unicode_error
+            {
+                forward_scan_unicode_error::forward_scan_unicode_error_code::
+                    invalid_leading_byte,
+                    basic_unicode_error
+                {
+                    .u8_code_points = { invalid_byte_arg },
+                    .character_type = character_type_enum::utf8
+                }
+            };
+    };
     initializer_list<tuple<u8string, unicode_to_ascii_error, string>>
         invalid_u8_errors = {
             {mk_unicode<char8_t>({0xFF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
-                     static_cast<char8_t>(0xFF)
-                 ), 0
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)), 0
              ), ""},
             {mk_unicode<char8_t>({0xFE}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
-                     static_cast<char8_t>(0xFE)
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFE)
                  ), 0
              ), ""},
             {mk_unicode<char8_t>({0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
-                     static_cast<char8_t>(0x80)
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0x80)
                  ), 0
              ), ""},
             {mk_unicode<char8_t>({0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
-                     static_cast<char8_t>(0xBF)
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xBF)
                  ), 0
              ), ""},
             {u8string(u8"abc").append(mk_unicode<char8_t>({0xFF}, u8"def")),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 3, forward_scan_unicode_error_factory::invalid_leading_byte(
-                     static_cast<char8_t>(0xFF)
+                 3, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)
                  ), 3
              ), "abc"},
             {mk_unicode<char8_t>({0xC2}),
@@ -2287,31 +2309,30 @@ std::vector<std::tuple<
         invalid_u8_errors = {
             {mk_unicode<char8_t>({0xFF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
-                     static_cast<char8_t>(0xFF)
+                 0, mk_invalid_leading_byte(static_cast<char8_t>(0xFF)
                  ), 0
              ), u8""},
             {mk_unicode<char8_t>({0xFE}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
+                 0, mk_invalid_leading_byte(
                      static_cast<char8_t>(0xFE)
                  ), 0
              ), u8""},
             {mk_unicode<char8_t>({0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
+                 0, mk_invalid_leading_byte(
                      static_cast<char8_t>(0x80)
                  ), 0
              ), u8""},
             {mk_unicode<char8_t>({0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_leading_byte(
+                 0, mk_invalid_leading_byte(
                      static_cast<char8_t>(0xBF)
                  ), 0
              ), u8""},
             {u8string(u8"abc").append(mk_unicode<char8_t>({0xFF}, u8"def")),
              unicode_conversion_error(
-                 3, forward_scan_unicode_error_factory::invalid_leading_byte(
+                 3, mk_invalid_leading_byte(
                      static_cast<char8_t>(0xFF)
                  ), 3
              ), u8"abc"},
@@ -3565,44 +3586,44 @@ std::vector<std::tuple<
             // invalid leading byte at offset 0
             {mk_unicode<char8_t>({0xFF}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      static_cast<char8_t>(0xFF)
                  )
              )},
             {mk_unicode<char8_t>({0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      static_cast<char8_t>(0x80)
                  )
              )},
             {mk_unicode<char8_t>({0xBF}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      static_cast<char8_t>(0xBF)
                  )
              )},
             {mk_unicode<char8_t>({0xFF}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      static_cast<char8_t>(0xFF)
                  )
              )},
             // invalid leading byte mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xFF}),
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      static_cast<char8_t>(0xFF)
                  )
              )},
             {u8string(u8"ab") + mk_unicode<char8_t>({0x80}),
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      static_cast<char8_t>(0x80)
                  )
              )},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xFE}),
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      static_cast<char8_t>(0xFE)
                  )
              )},
@@ -3951,7 +3972,7 @@ std::vector<std::tuple<
             // advance into the middle of a 2-byte sequence
             {u8"£",
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0xA3)
                  )
              )},
@@ -3959,13 +3980,13 @@ std::vector<std::tuple<
             // advance into the middle of a 3-byte sequence
             {u8"→",
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x86)
                  )
              )},
             {u8"→",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x92)
                  )
              )},
@@ -3973,19 +3994,19 @@ std::vector<std::tuple<
             // advance into the middle of a 4-byte sequence
             {u8"𝄞",
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x9D)
                  )
              )},
             {u8"𝄞",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x84)
                  )
              )},
             {u8"𝄞",
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x9E)
                  )
              )},
@@ -3993,25 +4014,25 @@ std::vector<std::tuple<
             // advance past ASCII into middle of multibyte
             {u8"a£",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0xA3)
                  )
              )},
             {u8"a→",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x86)
                  )
              )},
             {u8"a→",
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x92)
                  )
              )},
             {u8"a𝄞",
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x9D)
                  )
              )},
@@ -4019,19 +4040,19 @@ std::vector<std::tuple<
             // advance past a valid multibyte into middle of another
             {u8"£→",
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x86)
                  )
              )},
             {u8"→𝄞",
              4, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x9D)
                  )
              )},
             {u8"→𝄞",
              5, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_leading_byte(
+                 mk_invalid_leading_byte(
                      char8_t(0x84)
                  )
              )},
@@ -5849,7 +5870,7 @@ std::vector<std::tuple<
         input_output_pairs_u8 = {
             {u8"hello" + mk_unicode<char8_t>({0xFF}),
              from_formatted_string_error_factory::invalid_unicode_char(
-                 5, forward_scan_unicode_error_factory::invalid_leading_byte(0xFF),
+                 5, mk_invalid_leading_byte(0xFF),
              output_type
              ), u8"The 6th code unit (0xFF) in the UTF-8 input (\"hello\\xFF\") "
              u8"passed to the function was found to be an invalid leading "
@@ -5884,7 +5905,7 @@ std::vector<std::tuple<
             {u8"hello\\" + mk_unicode<char8_t>({0xFF}),
              from_formatted_string_error_factory::
                  escape_char_then_unable_to_extract_unicode(
-                     5, forward_scan_unicode_error_factory::invalid_leading_byte(
+                     5, mk_invalid_leading_byte(
                          0xFF
                      ), output_type
                  ), u8"The 6th code unit is a backslash, which begins an escape "
@@ -5989,7 +6010,7 @@ std::vector<std::tuple<
             {u8"hello\\xF" + mk_unicode<char8_t>({0xFF}),
              from_formatted_string_error_factory::
                  reading_hex_unable_to_extract_unicode(
-                     5, forward_scan_unicode_error_factory::invalid_leading_byte(
+                     5, mk_invalid_leading_byte(
                          0xFF
                      ), "F",
              1, 2,
@@ -6756,7 +6777,8 @@ std::vector<std::tuple<
                  5, U'☺', input_type
              ), (same_as<wchar_t, InputChar>)
                  ? u8"The 6th code unit (0x0000263A) in the UTF-32 input "
-                   u8"(\"hello☺\", encoded using wchar_t) passed to the function "
+                   u8"(\"hello☺\", encoded using wchar_t) passed to the "
+                   u8"function "
                    u8"encodes the Unicode "
                    u8"scalar value U+263A ('☺'). However, the output type can "
                    u8"only "
@@ -6905,7 +6927,8 @@ std::vector<std::tuple<
              ), (same_as<wchar_t, InputChar>)
                  ? u8"The 6th and 7th code units ([0x0000005C, 0x00000075]) in "
                    u8"the "
-                   u8"UTF-32 input (\"hello\\\\u\", encoded using wchar_t) passed "
+                   u8"UTF-32 input (\"hello\\\\u\", encoded using wchar_t) "
+                   u8"passed "
                    u8"to the function "
                    u8"form an "
                    u8"escape sequence: a backslash followed by U+0075 ('u'). "
@@ -6946,7 +6969,8 @@ std::vector<std::tuple<
              ), (same_as<wchar_t, InputChar>)
                  ? u8"The 6th and 7th code units ([0x0000005C, 0x0000003B]) in "
                    u8"the "
-                   u8"UTF-32 input (\"hello\\\\;\", encoded using wchar_t) passed "
+                   u8"UTF-32 input (\"hello\\\\;\", encoded using wchar_t) "
+                   u8"passed "
                    u8"to the function "
                    u8"form an "
                    u8"escape sequence: a backslash followed by U+003B (';'). "
@@ -6987,7 +7011,8 @@ std::vector<std::tuple<
              ), (same_as<wchar_t, InputChar>)
                  ? u8"The 6th and 7th code units ([0x0000005C, 0x0000003B]) in "
                    u8"the "
-                   u8"UTF-32 input (\"hello\\\\;\", encoded using wchar_t) passed "
+                   u8"UTF-32 input (\"hello\\\\;\", encoded using wchar_t) "
+                   u8"passed "
                    u8"to the function "
                    u8"form an "
                    u8"escape sequence: a backslash followed by U+003B (';'). "
@@ -7082,7 +7107,8 @@ std::vector<std::tuple<
                  ), (same_as<wchar_t, InputChar>)
                  ? u8"The 6th and 7th code units ([0x0000005C, 0x00000078]) in "
                    u8"the "
-                   u8"UTF-32 input (\"hello\\\\x\", encoded using wchar_t) passed "
+                   u8"UTF-32 input (\"hello\\\\x\", encoded using wchar_t) "
+                   u8"passed "
                    u8"to the function "
                    u8"form the "
                    u8"start of the escape sequence '\\x', which must be "
@@ -7112,7 +7138,8 @@ std::vector<std::tuple<
                  ), (same_as<wchar_t, InputChar>)
                  ? u8"The 6th and 7th code units ([0x0000005C, 0x00000075]) in "
                    u8"the "
-                   u8"UTF-32 input (\"hello\\\\u\", encoded using wchar_t) passed "
+                   u8"UTF-32 input (\"hello\\\\u\", encoded using wchar_t) "
+                   u8"passed "
                    u8"to the function "
                    u8"form the "
                    u8"start of the escape sequence '\\u', which must be "
@@ -7293,7 +7320,8 @@ std::vector<std::tuple<
                    u8"0x00000030, 0x00000030, 0x00000031, 0x00000031, "
                    u8"0x00000030, "
                    u8"0x00000030, 0x00000030, 0x00000030]) in the UTF-32 input "
-                   u8"(\"hello\\\\U00110000\", encoded using wchar_t) passed to "
+                   u8"(\"hello\\\\U00110000\", encoded using wchar_t) passed "
+                   u8"to "
                    u8"the function form the "
                    u8"escape sequence '\\U00110000', which encodes the value "
                    u8"U+110000. However, the output type is UTF-8, which can "
@@ -7332,7 +7360,8 @@ std::vector<std::tuple<
                          u8"0x00000030, 0x00000030, 0x00000031, 0x00000031, "
                          u8"0x00000030, 0x00000030, 0x00000030, 0x00000030]) "
                          u8"in the "
-                         u8"UTF-32 input (\"hello\\\\U00110000\", encoded using "
+                         u8"UTF-32 input (\"hello\\\\U00110000\", encoded "
+                         u8"using "
                          u8"wchar_t) passed to the "
                          u8"function form the escape sequence '\\U00110000', "
                          u8"which "
@@ -7350,7 +7379,8 @@ std::vector<std::tuple<
                          u8"0x00000030, 0x00000030, 0x00000031, 0x00000031, "
                          u8"0x00000030, 0x00000030, 0x00000030, 0x00000030]) "
                          u8"in the "
-                         u8"UTF-32 input (\"hello\\\\U00110000\", encoded using "
+                         u8"UTF-32 input (\"hello\\\\U00110000\", encoded "
+                         u8"using "
                          u8"wchar_t) passed to "
                          u8"the "
                          u8"function form the escape sequence '\\U00110000', "
@@ -7652,7 +7682,7 @@ std::vector<std::tuple<
     vector<tuple<unicode_conversion_error, u8string, optional<u8string>>>
         u8_input_output_pairs = {
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_leading_byte(
+                 10, mk_invalid_leading_byte(
                      char8_t(0xF8)
                  ), 0
              ), u8"The 11th code unit (0xF8) in the UTF-8 input "

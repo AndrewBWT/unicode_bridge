@@ -3365,8 +3365,6 @@ constexpr bool dependent_false = false; // workaround before CWG2518/P2593R1
 
 struct forward_scan_unicode_error_factory
 {
-    static constexpr forward_scan_unicode_error
-        invalid_leading_byte(const char8_t code_points_arg) noexcept;
 
     static constexpr forward_scan_unicode_error
         truncated_sequence(
@@ -8032,7 +8030,7 @@ UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
 
 
-constexpr forward_scan_unicode_error
+/*constexpr forward_scan_unicode_error
     forward_scan_unicode_error_factory::invalid_leading_byte(
         const char8_t code_points_arg
     ) noexcept
@@ -8046,7 +8044,7 @@ constexpr forward_scan_unicode_error
             .character_type = character_type_enum::utf8
         }
     );
-}
+}*/
 
 constexpr forward_scan_unicode_error
     forward_scan_unicode_error_factory::truncated_sequence(
@@ -9470,8 +9468,14 @@ constexpr std::conditional_t<
             {
                 if constexpr (Return_Reason)
                 {
-                    return unexpected(forward_scan_unicode_error_factory::
-                        invalid_leading_byte(byte_1));
+                    return unexpected(forward_scan_unicode_error{
+                        forward_scan_unicode_error::forward_scan_unicode_error_code::
+                        invalid_leading_byte,
+                        basic_unicode_error{
+                            .u8_code_points = { byte_1 },
+                            .character_type = character_type_enum::utf8
+                        }
+                        });
                 }
                 else
                 {
