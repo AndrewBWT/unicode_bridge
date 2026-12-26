@@ -47,6 +47,7 @@ using namespace unicode_bridge;
   - `convert_unicode_to_ascii` converts Unicode to a `std::string`.
   - `convert_ascii_to_unicode` converts a `std::string` (or anything convertible to `std::string_view`) to Unicode.
   - `unicode_conversion` converts between UTF-8, UTF-16 and UTF-32.
+  - Each also has an `_append` form, which appends to an existing string and returns an `append_result`: whether it succeeded, and how many code units were appended.
 - **Validation functions.** Check whether strings or characters are valid.
   - `is_valid_unicode` and `is_valid_ascii` return a `bool`.
   - `validate_unicode` returns the length of the longest valid prefix of a string, in code units.
@@ -61,7 +62,7 @@ using namespace unicode_bridge;
 - **Error types.** Functions that can fail return an error object describing what went wrong and where. Each family of functions has its own error type:
   - `unicode_to_ascii_error`, `ascii_to_unicode_error`, `unicode_conversion_error`, `next_char32_error`, `prev_char32_error` and `from_formatted_string_error`.
   - `basic_unicode_error` and `forward_scan_unicode_error` are building blocks that some of the error types above contain, describing the invalid Unicode itself.
-- **Exception type.** `unicode_bridge_exception<Error>` is thrown by the `_with_exception` variants of the conversion and iteration functions, and holds the corresponding error object.
+- **Result helpers.** `to_optional` turns a function's `std::expected` result into a `std::optional`. `value_or_throw` returns the value, or throws `unicode_bridge_exception<Error>`, which holds the error object.
 - **Utilities.** Smaller helpers:
   - `count_chars` counts the code points in a valid Unicode string.
   - `is_whitespace` checks whether a character is whitespace.
@@ -69,46 +70,16 @@ using namespace unicode_bridge;
   - `cast_ascii` and `append_ascii` copy known-ASCII text between character types without checking it.
   - `cast_string_view` and `cast_char_ptr` view text as another character type with the same underlying type (for example `char8_t` as `char`) without copying it.
   
-In `unicode_bridge`, we include several variants of each of the functions described above. Below we show a brief overview of all of these functions. Note the function signature does not contain the concepts that ensure the functions will only accept the correct types.
+Below is an overview of all of these functions. `StringOrChar` means a string or a single character; a single character is treated as a one-character string. Note the function signature does not contain the concepts that ensure the functions will only accept the correct types.
 
 | Function | Return type | Throws |
 |----------|-------------|--------|
-| `convert_unicode_to_ascii(String str)` | `std::expected<std::string, unicode_to_ascii_error>` | - |
-| `convert_unicode_to_ascii(Char ch)` | `std::expected<std::string, unicode_to_ascii_error>` | - |
-| `convert_unicode_to_ascii_no_error(String str)` | `std::optional<std::string>` | - |
-| `convert_unicode_to_ascii_no_error(Char ch)` | `std::optional<std::string>` | - |
-| `convert_unicode_to_ascii_append(String str, std::string& out)` | `std::optional<unicode_to_ascii_error>` | - |
-| `convert_unicode_to_ascii_append(Char ch, std::string& out)` | `std::optional<unicode_to_ascii_error>` | - |
-| `convert_unicode_to_ascii_append_no_error(String str, std::string& out)` | `std::optional<std::size_t>` | - |
-| `convert_unicode_to_ascii_append_no_error(Char ch, std::string& out)` | `std::optional<std::size_t>` | - |
-| `convert_unicode_to_ascii_with_exception(String str)` | `std::string` | `unicode_bridge_exception<unicode_to_ascii_error>` |
-| `convert_unicode_to_ascii_with_exception(Char ch)` | `std::string` | `unicode_bridge_exception<unicode_to_ascii_error>` |
-| `convert_unicode_to_ascii_append_with_exception(String str, std::string& out)` | `void` | `unicode_bridge_exception<unicode_to_ascii_error>` |
-| `convert_unicode_to_ascii_append_with_exception(Char ch, std::string& out)` | `void` | `unicode_bridge_exception<unicode_to_ascii_error>` |
-| `convert_ascii_to_unicode<OutputChar>(String str)` | `std::expected<std::basic_string<OutputChar>, ascii_to_unicode_error>` | - |
-| `convert_ascii_to_unicode<OutputChar>(char ch)` | `std::expected<std::basic_string<OutputChar>, ascii_to_unicode_error>` | - |
-| `convert_ascii_to_unicode_no_error<OutputChar>(String str)` | `std::optional<std::basic_string<OutputChar>>` | - |
-| `convert_ascii_to_unicode_no_error<OutputChar>(char ch)` | `std::optional<std::basic_string<OutputChar>>` | - |
-| `convert_ascii_to_unicode_append(String str, std::basic_string<OutputChar>& out)` | `std::optional<ascii_to_unicode_error>` | - |
-| `convert_ascii_to_unicode_append(char ch, std::basic_string<OutputChar>& out)` | `std::optional<ascii_to_unicode_error>` | - |
-| `convert_ascii_to_unicode_append_no_error(String str, std::basic_string<OutputChar>& out)` | `std::optional<std::size_t>` | - |
-| `convert_ascii_to_unicode_append_no_error(char ch, std::basic_string<OutputChar>& out)` | `std::optional<std::size_t>` | - |
-| `convert_ascii_to_unicode_with_exception<OutputChar>(String str)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<ascii_to_unicode_error>` |
-| `convert_ascii_to_unicode_with_exception<OutputChar>(char ch)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<ascii_to_unicode_error>` |
-| `convert_ascii_to_unicode_append_with_exception(String str, std::basic_string<OutputChar>& out)` | `void` | `unicode_bridge_exception<ascii_to_unicode_error>` |
-| `convert_ascii_to_unicode_append_with_exception(char ch, std::basic_string<OutputChar>& out)` | `void` | `unicode_bridge_exception<ascii_to_unicode_error>` |
-| `unicode_conversion<OutputChar>(String str)` | `std::expected<std::basic_string<OutputChar>, unicode_conversion_error>` | - |
-| `unicode_conversion<OutputChar>(Char ch)` | `std::expected<std::basic_string<OutputChar>, unicode_conversion_error>` | - |
-| `unicode_conversion_no_error<OutputChar>(String str)` | `std::optional<std::basic_string<OutputChar>>` | - |
-| `unicode_conversion_no_error<OutputChar>(Char ch)` | `std::optional<std::basic_string<OutputChar>>` | - |
-| `unicode_conversion_append(String str, std::basic_string<OutputChar>& out)` | `std::optional<unicode_conversion_error>` | - |
-| `unicode_conversion_append(Char ch, std::basic_string<OutputChar>& out)` | `std::optional<unicode_conversion_error>` | - |
-| `unicode_conversion_append_no_error(String str, std::basic_string<OutputChar>& out)` | `std::optional<std::size_t>` | - |
-| `unicode_conversion_append_no_error(Char ch, std::basic_string<OutputChar>& out)` | `std::optional<std::size_t>` | - |
-| `unicode_conversion_with_exception<OutputChar>(String str)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<unicode_conversion_error>` |
-| `unicode_conversion_with_exception<OutputChar>(Char ch)` | `std::basic_string<OutputChar>` | `unicode_bridge_exception<unicode_conversion_error>` |
-| `unicode_conversion_append_with_exception(String str, std::basic_string<OutputChar>& out)` | `void` | `unicode_bridge_exception<unicode_conversion_error>` |
-| `unicode_conversion_append_with_exception(Char ch, std::basic_string<OutputChar>& out)` | `void` | `unicode_bridge_exception<unicode_conversion_error>` |
+| `convert_unicode_to_ascii(StringOrChar arg)` | `std::expected<std::string, unicode_to_ascii_error>` | - |
+| `convert_unicode_to_ascii_append(StringOrChar arg, std::string& out)` | `append_result` | - |
+| `convert_ascii_to_unicode<OutputChar>(StringOrChar arg)` | `std::expected<std::basic_string<OutputChar>, ascii_to_unicode_error>` | - |
+| `convert_ascii_to_unicode_append(StringOrChar arg, std::basic_string<OutputChar>& out)` | `append_result` | - |
+| `unicode_conversion<OutputChar>(StringOrChar arg)` | `std::expected<std::basic_string<OutputChar>, unicode_conversion_error>` | - |
+| `unicode_conversion_append(StringOrChar arg, std::basic_string<OutputChar>& out)` | `append_result` | - |
 | `is_valid_unicode(String str)` | `bool` | - |
 | `is_valid_ascii(String str)` | `bool` | - |
 | `is_valid_unicode(Char ch)` | `bool` | - |
@@ -117,24 +88,14 @@ In `unicode_bridge`, we include several variants of each of the functions descri
 | `count_chars(String str)` | `std::size_t` | - |
 | `next_char32(Iterator it, Iterator end)` | `std::expected<std::pair<char32_t, std::size_t>, next_char32_error>` | - |
 | `next_char32_and_increment_iterator(Iterator& it, Iterator end)` | `std::expected<char32_t, next_char32_error>` | - |
-| `next_char32_no_error(Iterator it, Iterator end)` | `std::optional<std::pair<char32_t, std::size_t>>` | - |
-| `next_char32_and_increment_iterator_no_error(Iterator& it, Iterator end)` | `std::optional<char32_t>` | - |
-| `next_char32_with_exception(Iterator it, Iterator end)` | `std::pair<char32_t, std::size_t>` | `unicode_bridge_exception<next_char32_error>` |
-| `next_char32_and_increment_iterator_with_exception(Iterator& it, Iterator end)` | `char32_t` | `unicode_bridge_exception<next_char32_error>` |
 | `prev_char32(Iterator it, Iterator begin)` | `std::expected<std::pair<char32_t, std::size_t>, prev_char32_error>` | - |
 | `prev_char32_and_decrement_iterator(Iterator& it, Iterator begin)` | `std::expected<char32_t, prev_char32_error>` | - |
-| `prev_char32_no_error(Iterator it, Iterator begin)` | `std::optional<std::pair<char32_t, std::size_t>>` | - |
-| `prev_char32_and_decrement_iterator_no_error(Iterator& it, Iterator begin)` | `std::optional<char32_t>` | - |
-| `prev_char32_with_exception(Iterator it, Iterator begin)` | `std::pair<char32_t, std::size_t>` | `unicode_bridge_exception<prev_char32_error>` |
-| `prev_char32_and_decrement_iterator_with_exception(Iterator& it, Iterator begin)` | `char32_t` | `unicode_bridge_exception<prev_char32_error>` |
 | `to_formatted_unicode_string<OutputChar>(String str)` | `std::basic_string<OutputChar>` | - |
 | `to_formatted_unicode_string<OutputChar>(Char ch)` | `std::basic_string<OutputChar>` | - |
-| `from_formatted_unicode_string<OutputChar>(String str)` | `std::expected<std::basic_string<OutputChar>, from_formatted_string_error>` | - |
-| `from_formatted_unicode_string<OutputChar>(Char ch)` | `std::expected<std::basic_string<OutputChar>, from_formatted_string_error>` | - |
-| `from_formatted_unicode_string_no_error<OutputChar>(String str)` | `std::optional<std::basic_string<OutputChar>>` | - |
-| `from_formatted_unicode_string_no_error<OutputChar>(Char ch)` | `std::optional<std::basic_string<OutputChar>>` | - |
+| `from_formatted_unicode_string<OutputChar>(StringOrChar arg)` | `std::expected<std::basic_string<OutputChar>, from_formatted_string_error>` | - |
 | `next_formatted_unicode_char<OutputChar>(Iterator it, Iterator end)` | `std::expected<std::pair<std::basic_string<OutputChar>, Iterator>, from_formatted_string_error>` | - |
-| `next_formatted_unicode_char_no_error<OutputChar>(Iterator it, Iterator end)` | `std::optional<std::pair<std::basic_string<OutputChar>, Iterator>>` | - |
+| `to_optional(std::expected<T, Error> result)` | `std::optional<T>` | - |
+| `value_or_throw(std::expected<T, Error> result)` | `T` | `unicode_bridge_exception<Error>` |
 | `is_whitespace(Char ch)` | `bool` | - |
 | `make_focused_string_info(std::basic_string_view<T> sv, size_t index, size_t focus_size, size_t max_left = 8, size_t max_right = 8)` | `focused_string_info` | - |
 | `cast_ascii<OutputChar>(String str)` | `std::basic_string<OutputChar>` | - |
@@ -189,7 +150,7 @@ unicode_print doesn't own the strings
 
 ### Errors
 
-Functions that can fail return an error object describing what went wrong. Every error type has a `message()` function that returns a description in UTF-8, as a `std::u8string`. Most also have an overload taking the original input, which includes that input in the message. The `_with_exception` variants throw `unicode_bridge_exception<Error>`, whose `what()` returns the same message as UTF-8 bytes.
+Functions that can fail return an error object describing what went wrong. Every error type has a `message()` function that returns a description in UTF-8, as a `std::u8string`. Most also have an overload taking the original input, which includes that input in the message. `value_or_throw` throws `unicode_bridge_exception<Error>`, whose `what()` returns the same message as UTF-8 bytes.
 
 ### Converting Unicode to ASCII
 
@@ -276,64 +237,47 @@ Unicode string u8"hello! 😀" was successfully converted to UTF-16, producing "
 Unicode string u8"hello! 😀�" was not successfully converted to UTF-16, producing the error "The 12th code unit (0xFF) in the UTF-8 input ("hello! 😀\xFF") passed to the function was found to be an invalid leading byte. A valid leading byte must be inclusively within one of the following ranges: 0x00 to 0x7F (single-byte sequence), 0xC0 to 0xDF (two-byte sequence), 0xE0 to 0xEF (three-byte sequence), or 0xF0 to 0xF7 (four-byte sequence). As 0xFF falls outside all of these ranges, it cannot begin a sequence representing a valid Unicode scalar value, and the function was terminated."
 ```
 
-### Function variants
+### Appending, to_optional and value_or_throw
 
-Most functions that can fail come in several variants, which differ only in how they return their result and report failure. Below are all of the variants of `unicode_conversion`; every other family of functions follows the same pattern (the table above shows which variants each family has).
+Every conversion function also has an `_append` form. If you'd rather not handle a `std::expected`, `to_optional` and `value_or_throw` convert it to a `std::optional` or an exception.
 
 ```cpp
-// Many functions in unicode_bridge have different forms.
-// This appends the result to an already existing string. The result
-// type is a std::optional<unicode_conversion_error>.
+// Each conversion also has an append form, which appends to an
+// existing string. It returns an append_result: whether conversion
+// succeeded, and how many code units were appended.
 u16string str_to_append_to = u"hello";
 str_to_convert             = u8"😀";
-optional<unicode_conversion_error> result_2
+append_result result_2
     = unicode_conversion_append(str_to_convert, str_to_append_to);
 std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-          << "\" was successfully appended to a UTF-16 string, "
-             "producing \""
+          << "\" was " << (result_2.succeeded ? "" : "not ")
+          << "appended to a UTF-16 string, adding "
+          << result_2.code_units_written << " code units and producing \""
           << unicode_print(str_to_append_to) << "\"" << std::endl;
-// There is also a basic version that does not create an error
-// message, only an std::optional string result.
+// If you don't need the error, to_optional turns the result into a
+// std::optional.
 str_to_convert = u8"hello! 😀";
 std::optional<u16string> result_3
-    = unicode_conversion_no_error<char16_t>(str_to_convert);
+    = to_optional(unicode_conversion<char16_t>(str_to_convert));
 std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
           << "\" was successfully converted to UTF-16, producing \""
           << unicode_print(result_3.value()) << "\"" << std::endl;
-// And one that doesn't produce an error, and appends. The result
-// type is an optional size_t; on failure, it contains the number of
-// code units appended to the output string.
-str_to_append_to          = u"hello";
-str_to_convert            = u8"😀";
-optional<size_t> result_4 = unicode_conversion_append_no_error(
-    str_to_convert, str_to_append_to
-);
-std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-          << "\" was successfully appended to a UTF-16 string, "
-             "producing \""
-          << unicode_print(str_to_append_to) << "\"" << std::endl;
-
-// There are also versions which produce exceptions instead of
-// errors.
-str_to_convert = u8"hello! 😀";
-u16string result_5
-    = unicode_conversion_with_exception<char16_t>(str_to_convert);
-std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-          << "\" was successfully converted to UTF-16, producing \""
-          << unicode_print(result_5) << "\"" << std::endl;
-// And an append version, which returns void. The number of code
-// points written are contained in the exception thrown.
-str_to_append_to = u"hello";
-str_to_convert   = u8"😀";
-unicode_conversion_append_with_exception(
-    str_to_convert, str_to_append_to
-);
-std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
-          << "\" was successfully appended to a UTF-16 string, "
-             "producing \""
-          << unicode_print(str_to_append_to) << "\"" << std::endl;
-// Finally, there are single character overloads of all of these.
-// Below we show the basic version.
+// And value_or_throw returns the value, or throws a
+// unicode_bridge_exception holding the error.
+try
+{
+    str_to_convert = u8"hello! 😀";
+    u16string result_4
+        = value_or_throw(unicode_conversion<char16_t>(str_to_convert));
+    std::cout << "Unicode string u8\"" << unicode_print(str_to_convert)
+              << "\" was successfully converted to UTF-16, producing \""
+              << unicode_print(result_4) << "\"" << std::endl;
+}
+catch (const unicode_bridge_exception<unicode_conversion_error>& e)
+{
+    std::cout << e.what() << std::endl;
+}
+// Finally, every function also accepts a single character.
 char32_t                                      char_to_convert = U'😀';
 expected<u16string, unicode_conversion_error> result_6
     = unicode_conversion<char16_t>(char_to_convert);
@@ -345,11 +289,9 @@ expected<u16string, unicode_conversion_error> result_6
 Output:
 
 ```text
-Unicode string u8"😀" was successfully appended to a UTF-16 string, producing "hello😀"
+Unicode string u8"😀" was appended to a UTF-16 string, adding 2 code units and producing "hello😀"
 Unicode string u8"hello! 😀" was successfully converted to UTF-16, producing "hello! 😀"
-Unicode string u8"😀" was successfully appended to a UTF-16 string, producing "hello😀"
 Unicode string u8"hello! 😀" was successfully converted to UTF-16, producing "hello! 😀"
-Unicode string u8"😀" was successfully appended to a UTF-16 string, producing "hello😀"
 Unicode string U"😀" was successfully converted to UTF-16, producing "😀"
 ```
 

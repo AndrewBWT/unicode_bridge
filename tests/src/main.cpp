@@ -69,7 +69,7 @@ namespace unicode_bridge_testing
         );
         REQUIRE(error_l_arg.u8_code_points == error_r_arg.u8_code_points);
         REQUIRE(error_l_arg.char32_character == error_r_arg.char32_character);
-        REQUIRE(error_l_arg.auxillery_data == error_r_arg.auxillery_data);
+        REQUIRE(error_l_arg.auxillary_data == error_r_arg.auxillary_data);
         REQUIRE(error_l_arg.u16_code_points == error_r_arg.u16_code_points);
         REQUIRE(error_l_arg.character_type == error_r_arg.character_type);
     }
@@ -578,7 +578,7 @@ namespace unicode_bridge_test_cases
         return forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                 truncated_sequence, .detail = basic_unicode_error{
                 .u8_code_points = chars_arg,
-                .auxillery_data = std::to_underlying(sub_error_arg),
+                .auxillary_data = std::to_underlying(sub_error_arg),
                 .character_type = character_type_enum::utf8
             } };
     }
@@ -594,7 +594,7 @@ namespace unicode_bridge_test_cases
         return forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                 invalid_continuation_byte, .detail = basic_unicode_error{
                 .u8_code_points = u8_code_points_arg,
-                .auxillery_data = std::to_underlying(sub_error_enum_arg),
+                .auxillary_data = std::to_underlying(sub_error_enum_arg),
                 .character_type = character_type_enum::utf8
             } };
     }
@@ -613,7 +613,7 @@ namespace unicode_bridge_test_cases
                 = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
                 .u8_code_points = u8_code_points_arg,
                 .char32_character = char32_character_arg,
-                .auxillery_data = code_points_encountered_arg,
+                .auxillary_data = code_points_encountered_arg,
                 .character_type = character_type_enum::utf8
             } };
     }
@@ -632,7 +632,7 @@ namespace unicode_bridge_test_cases
                     invalid_utf32_code_point_after_utf8_conversion,
                 .u8_code_points = u8_code_points_arg,
                 .char32_character = char32_character_arg,
-                .auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
+                .auxillary_data = static_cast<uint8_t>(code_points_encountered_arg),
                 .character_type = character_type_enum::utf8
             } };
     }
@@ -713,7 +713,7 @@ namespace unicode_bridge_test_cases
                     invalid_utf32_code_point_after_utf8_conversion,
                 .u8_code_points = u8_code_points_arg,
                 .char32_character = char32_character_arg,
-                .auxillery_data = code_points_encountered_arg,
+                .auxillary_data = code_points_encountered_arg,
                 .character_type = character_type_enum::utf8
             }, .error_code = prev_char32_error::prev_char32_error_code::base_unicode_error };
     }
@@ -782,7 +782,7 @@ namespace unicode_bridge_test_cases
         using namespace unicode_bridge;
         return prev_char32_error{ .detail = basic_unicode_error{
                 .u8_code_points = char8_arr_arg,
-                .auxillery_data = n_bytes_arg,
+                .auxillary_data = n_bytes_arg,
                 .character_type = character_type_enum::utf8
             }, .error_code = prev_char32_error::prev_char32_error_code::leading_byte_sequence_length_mismatch };
     }
@@ -796,7 +796,7 @@ namespace unicode_bridge_test_cases
         using namespace unicode_bridge;
         return prev_char32_error{ .detail = basic_unicode_error{
                 .u8_code_points = char8_arr_arg,
-                .auxillery_data = n_bytes_arg,
+                .auxillary_data = n_bytes_arg,
                 .character_type = character_type_enum::utf8
             }, .error_code = prev_char32_error::prev_char32_error_code::invalid_utf8_byte };
     }
@@ -810,7 +810,7 @@ namespace unicode_bridge_test_cases
         using namespace unicode_bridge;
         return prev_char32_error{ .detail = basic_unicode_error{
                 .u8_code_points = char8_arr_arg,
-                .auxillery_data = n_bytes_arg,
+                .auxillary_data = n_bytes_arg,
                 .character_type = character_type_enum::utf8
             }, .error_code = prev_char32_error::prev_char32_error_code::iterator_begin_reached_before_leading_byte };
     }
@@ -846,7 +846,7 @@ namespace unicode_bridge_test_cases
                         generic_error, .detail = basic_unicode_error{
                         .u8_code_points = utf8_chars_arg,
     .char32_character = character_arg,
-    .auxillery_data = length_of_chars,
+    .auxillary_data = length_of_chars,
     .character_type = character_type_enum::utf8
                     } }, .character_index = index_arg, .partial_output_size = partial_output_size_arg } };
     }
@@ -866,7 +866,7 @@ namespace unicode_bridge_test_cases
                 non_ascii_character_found_from_utf16, .detail = unicode_conversion_error{ .detail = forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                         generic_error, .detail = basic_unicode_error{
         .char32_character = character_arg,
-        .auxillery_data = length_of_chars,
+        .auxillary_data = length_of_chars,
         .u16_code_points = utf16_chars_arg,
         .character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                                      : character_type_enum::utf16
@@ -886,7 +886,7 @@ namespace unicode_bridge_test_cases
                 non_ascii_character_found_from_utf32, .detail = unicode_conversion_error{ .detail = forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                         generic_error, .detail = basic_unicode_error{
                         .char32_character = character_arg,
-                        .auxillery_data = 1,
+                        .auxillary_data = 1,
                         .character_type = is_wchar_arg ? character_type_enum::utf32_wchar
                                      : character_type_enum::utf32
                     } }, .character_index = index_arg, .partial_output_size = partial_output_size_arg } };
