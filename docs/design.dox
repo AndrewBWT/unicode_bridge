@@ -1,0 +1,83 @@
+/**
+ * @page design Design
+ *
+ * @brief The reasoning behind unicode_bridge's main design decisions.
+ *
+ * @section design_errors Error types
+ *
+ * The error types in unicode_bridge form a hierarchy. Most of them are built
+ * from the same small set of underlying types, so the data describing a
+ * Unicode error is stored, and its message written, in one place.
+ *
+ * @code{.unparsed}
+ * basic_unicode_error
+ * |-- forward_scan_unicode_error
+ * |   |-- unicode_conversion_error
+ * |   |   `-- unicode_to_ascii_error
+ * |   `-- next_char32_error
+ * `-- prev_char32_error
+ *
+ * ascii_to_unicode_error            (standalone)
+ * unicode_bridge_exception<Error>   (wraps any of the above)
+ * @endcode
+ *
+ * "Contains" rather than "inherits from": each type holds an instance of the
+ * one above it as a member.
+ *
+ * @subsection design_errors_basic basic_unicode_error
+ *
+ * basic_unicode_error stores all the data associated with generic Unicode
+ * errors. Nearly every other error type contains an instance of it, either
+ * directly or through forward_scan_unicode_error.
+ *
+ * @subsection design_errors_forward forward_scan_unicode_error
+ *
+ * forward_scan_unicode_error builds on basic_unicode_error. It adds no data of
+ * its own; instead, through its factory functions and message functionality,
+ * it describes the errors that can occur when reading a Unicode stream
+ * forwards.
+ *
+ * @subsection design_errors_conversion unicode_conversion_error
+ *
+ * unicode_conversion_error describes an error produced while processing a
+ * whole string. It contains a forward_scan_unicode_error, plus the position
+ * at which the error occurred.
+ *
+ * @subsection design_errors_next next_char32_error
+ *
+ * next_char32_error describes the errors produced when extracting a single
+ * `char32_t` from a Unicode iterator moving forwards (left to right). It
+ * contains a forward_scan_unicode_error, plus one additional case: the
+ * iterator already being at its end.
+ *
+ * @subsection design_errors_prev prev_char32_error
+ *
+ * prev_char32_error describes the errors produced when extracting a single
+ * `char32_t` from a Unicode iterator moving backwards (right to left). It
+ * contains a basic_unicode_error directly.
+ *
+ * There is no backwards counterpart to forward_scan_unicode_error. Sharing
+ * forward_scan_unicode_error lets next_char32_error, unicode_conversion_error
+ * and the types built on them reuse the same forward-scanning errors. The
+ * same structure could have been mirrored for backwards scanning, but there
+ * is no use for it: unicode_bridge has no functions that convert strings
+ * backwards, and we see no advantage in adding any.
+ *
+ * @subsection design_errors_to_ascii unicode_to_ascii_error
+ *
+ * unicode_to_ascii_error describes the errors that can occur when converting
+ * Unicode to ASCII. It contains a unicode_conversion_error for input that is
+ * not valid Unicode, and adds cases for input that is valid Unicode but
+ * cannot be represented in ASCII.
+ *
+ * @subsection design_errors_from_ascii ascii_to_unicode_error
+ *
+ * ascii_to_unicode_error describes the errors that can occur when converting
+ * ASCII to Unicode. It is independent of the other error types.
+ *
+ * @subsection design_errors_exception unicode_bridge_exception
+ *
+ * unicode_bridge_exception is a single exception type, templated on any of
+ * the error types above. It is thrown by the `_with_exception` variants of
+ * the library's functions.
+ */
