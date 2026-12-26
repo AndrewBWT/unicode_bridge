@@ -143,7 +143,7 @@ main()
             << (is_unicode ? "" : " not") << " valid Unicode" << std::endl;
         // Returns the first index containing a code point that does not
         // form valid Unicode - or the end of the string if all is valid.
-        size_t validated_unicode = validate_unicode(u8"hello 😀");
+        size_t validated_unicode = valid_unicode_prefix_length(u8"hello 😀");
         std::cout << "u8\"" << unicode_print(u8"hello 😀")
             << "\" is valid Unicode up to code unit " << validated_unicode
             << std::endl;
@@ -240,9 +240,9 @@ main()
     // input is ASCII.
     {
         // No checking is done; each character is simply static_cast.
-        u8string ascii_str = cast_ascii<char8_t>("Total: ");
-        append_ascii(ascii_str, "42");
-        append_ascii(ascii_str, '!');
+        u8string ascii_str = unchecked_ascii_cast<char8_t>("Total: ");
+        unchecked_ascii_append(ascii_str, "42");
+        unchecked_ascii_append(ascii_str, '!');
         std::cout << "Built the UTF-8 string u8\"" << unicode_print(ascii_str)
             << "\" from ASCII" << std::endl;
     }

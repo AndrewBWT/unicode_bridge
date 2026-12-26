@@ -5563,7 +5563,7 @@ namespace unicode_bridge_testing
                 INFO("CharT = " << (typeid(InputChar).name()));
                 INFO("CharU = " << (typeid(OutputChar).name()));
                 INFO(
-                    "input_str = " << (unicode_bridge::cast_ascii<char>(
+                    "input_str = " << (unicode_bridge::unchecked_ascii_cast<char>(
                         unicode_bridge::to_formatted_unicode_string<char8_t>(
                             input_str
                         )
@@ -5606,8 +5606,8 @@ namespace unicode_bridge_testing
                     );
                     // Required to be done as string_view not compatible with catch2
                     // by default. CHECK(error_obj.text == res_error.text);
-                    string lhs = unicode_bridge::cast_ascii<char>(error_str);
-                    string rhs = unicode_bridge::cast_ascii<char>(
+                    string lhs = unicode_bridge::unchecked_ascii_cast<char>(error_str);
+                    string rhs = unicode_bridge::unchecked_ascii_cast<char>(
                         res_error.message(str_like_object)
                     );
                     INFO(lhs);
@@ -7381,7 +7381,7 @@ TEST_CASE(
 {
     using namespace unicode_bridge;
     using namespace std;
-    const string expected = cast_ascii<char>(
+    const string expected = unchecked_ascii_cast<char>(
         u8"The current iterator passed to the function was equal to the end "
         u8"iterator — signifying that there were no more code units to read, "
         u8"and the function was terminated."
@@ -7407,8 +7407,8 @@ TEST_CASE(
             res.error().error_code
             == from_formatted_string_error::error_code_enum::end_of_input
         );
-        CHECK(cast_ascii<char>(res.error().message()) == expected);
-        CHECK(cast_ascii<char>(res.error().message(it, sv.end())) == expected);
+        CHECK(unchecked_ascii_cast<char>(res.error().message()) == expected);
+        CHECK(unchecked_ascii_cast<char>(res.error().message(it, sv.end())) == expected);
 
         // Optional-returning version agrees.
         CHECK_FALSE(
