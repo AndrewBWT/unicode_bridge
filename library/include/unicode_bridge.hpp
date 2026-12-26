@@ -620,9 +620,9 @@ public:
          * error.
          *
          * Uses:
-         * - u8_code_points(). Contains the original bytes encountered.
-         * - auxillery_data(). The number of u8_code_points() used.
-         * - char32_character(). The value encoded by u8_code_points().
+         * - u8_code_points. Contains the original bytes encountered.
+         * - auxillery_data. The number of u8_code_points used.
+         * - char32_character(). The value encoded by u8_code_points.
          */
         overlong_encoding,
         /*!
@@ -634,10 +634,10 @@ public:
          * 0xBF), and values above U+10FFFF.
          *
          * Uses:
-         * - u8_code_points(). Contains the original bytes encountered.
-         * - auxillery_data(). The number of u8_code_points() used.
+         * - u8_code_points. Contains the original bytes encountered.
+         * - auxillery_data. The number of u8_code_points used.
          * - char32_character(). The invalid value encoded by
-         * u8_code_points().
+         * u8_code_points.
          */
         invalid_utf32_code_point_after_utf8_conversion,
         // ---- UTF-32 Errors ----
@@ -660,17 +660,18 @@ public:
     };
 public:
     //! The object's enum code
-    basic_unicode_error_code _code;
+    basic_unicode_error_code error_code;
     //! Stores UTF-8 bytes.
-    std::array<char8_t, 4> _u8_code_points   = {};
+    std::array<char8_t, 4> u8_code_points   = {};
     //! Stores a single UTF-32 character.
-    char32_t _char32_character               = U'\0';
+    char32_t char32_character               = U'\0';
     //! Auxiliary data. Used for storing limits on arrays and enum values.
-    std::uint8_t _auxillery_data             = 0;
+    std::uint8_t auxillery_data             = 0;
     //! Stores two UTF-16 characters.
-    std::array<char16_t, 2> _u16_code_points = {};
+    std::array<char16_t, 2> u16_code_points = {};
     //! The character type of the original input.
-    character_type_enum _character_type      = character_type_enum::ascii;
+    character_type_enum character_type      = character_type_enum::ascii;
+private:
     /*!
      * @brief Given a character index and a string object, creates the error
      * message for the object.
@@ -700,48 +701,6 @@ public:
             const std::size_t  character_index_arg,
             const String_Type& string_arg
         ) const noexcept;
-public:
-    /*!
-     * @brief Gets the object's code variable.
-     * @return The object's code variable.
-     */
-    constexpr basic_unicode_error_code
-        code() const noexcept;
-    /*!
-     * @brief Gets the object's u8_code_points variable.
-     * @return The object's u8_code_points variable.
-     */
-    constexpr const std::array<char8_t, 4>&
-        u8_code_points() const noexcept;
-    /*!
-     * @brief Gets the object's char32_character variable.
-     * @return The object's char32_character variable.
-     */
-    constexpr char32_t
-        char32_character() const noexcept;
-    /*!
-     * @brief Gets the object's auxiliary data variable.
-     *
-     * Note that, depending on what type of error this is, this data variable
-     * may represent an enum. See truncated_sequence_sub_error and
-     * invalid_continuation_byte_sub_error.
-     *
-     * @return The object's auxiliary data variable.
-     */
-    constexpr std::uint8_t
-        auxillery_data() const noexcept;
-    /*!
-     * @brief Gets the object's u16_code_points variable.
-     * @return The object's u16_code_points variable.
-     */
-    constexpr const std::array<char16_t, 2>&
-        u16_code_points() const noexcept;
-    /*!
-     * @brief Gets the character type of the original input.
-     * @return The character type of the original input.
-     */
-    constexpr character_type_enum
-        character_type() const noexcept;
 };
 
 /*!
@@ -791,7 +750,7 @@ public:
          * is an invalid leading byte.
          *
          * Uses:
-         * - error().u8_code_points() (only index 0).
+         * - error().u8_code_points (only index 0).
          */
         invalid_leading_byte,
         /*!
@@ -808,9 +767,9 @@ public:
          * truncated.
          *
          * Uses:
-         * - error().u8_code_points() (index 0, indexes {0,1}, or indexes
+         * - error().u8_code_points (index 0, indexes {0,1}, or indexes
          * {0,1,2}).
-         * - error().auxillery_data(). A truncated_sequence_sub_error value,
+         * - error().auxillery_data. A truncated_sequence_sub_error value,
          * cast to std::uint8_t.
          */
         truncated_sequence,
@@ -823,8 +782,8 @@ public:
          * error is used.
          *
          * Uses:
-         * - error().u8_code_points() (from indexes {0,1} up to {0,1,2,3}).
-         * - error().auxillery_data(). An invalid_continuation_byte_sub_error
+         * - error().u8_code_points (from indexes {0,1} up to {0,1,2,3}).
+         * - error().auxillery_data. An invalid_continuation_byte_sub_error
          * value, cast to std::uint8_t.
          */
         invalid_continuation_byte,
@@ -836,8 +795,8 @@ public:
          * pair: a high surrogate followed by a low surrogate.
          *
          * Uses:
-         * - error().u16_code_points() (only the first element).
-         * - error().character_type(). Whether the input was char16_t or
+         * - error().u16_code_points (only the first element).
+         * - error().character_type. Whether the input was char16_t or
          * wchar_t.
          */
         high_surrogate_then_end_of_stream,
@@ -849,8 +808,8 @@ public:
          * pair: a high surrogate followed by a low surrogate.
          *
          * Uses:
-         * - error().u16_code_points() (both elements).
-         * - error().character_type(). Whether the input was char16_t or
+         * - error().u16_code_points (both elements).
+         * - error().character_type. Whether the input was char16_t or
          * wchar_t.
          */
         high_surrogate_not_followed_by_low_surrogate,
@@ -862,8 +821,8 @@ public:
          * pair: a high surrogate followed by a low surrogate.
          *
          * Uses:
-         * - error().u16_code_points() (only the first element).
-         * - error().character_type(). Whether the input was char16_t or
+         * - error().u16_code_points (only the first element).
+         * - error().character_type. Whether the input was char16_t or
          * wchar_t.
          */
         unexpected_low_surrogate,
@@ -1673,7 +1632,7 @@ public:
      * @return The object's input character type.
      */
     constexpr character_type_enum
-        input_character_type() const noexcept;
+        inputcharacter_type() const noexcept;
     /*!
      * @brief Builds and returns a string representing this error.
      *
@@ -3624,11 +3583,11 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
             basic_unicode_error{
-                ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
-                ._u8_code_points = u8_code_points_arg,
-                ._char32_character = char32_character_arg,
-                ._auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
-                ._character_type = character_type_enum::utf8
+                .error_code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
+                .u8_code_points = u8_code_points_arg,
+                .char32_character = char32_character_arg,
+                .auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
+                .character_type = character_type_enum::utf8
             }
         );
     }
@@ -3643,11 +3602,11 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
             basic_unicode_error{
-    ._code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-    ._u8_code_points = u8_code_points_arg,
-    ._char32_character = char32_character_arg,
-    ._auxillery_data = code_points_encountered_arg,
-    ._character_type = character_type_enum::utf8
+    .error_code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
+    .u8_code_points = u8_code_points_arg,
+    .char32_character = char32_character_arg,
+    .auxillery_data = code_points_encountered_arg,
+    .character_type = character_type_enum::utf8
             }
         );
     }
@@ -3662,8 +3621,8 @@ struct prev_char32_error_factory
             prev_char32_error::prev_char32_error_code::
                 low_surrogate_then_start_of_stream,
             basic_unicode_error{
-                ._u16_code_points = { last_element_arg },
-._character_type = is_whcar_arg ? character_type_enum::utf16_wchar
+                .u16_code_points = { last_element_arg },
+.character_type = is_whcar_arg ? character_type_enum::utf16_wchar
                              : character_type_enum::utf16
             }
         );
@@ -3680,8 +3639,8 @@ struct prev_char32_error_factory
             prev_char32_error::prev_char32_error_code::
                 low_surrogate_not_preceded_by_high_surrogate,
             basic_unicode_error{
-    ._u16_code_points = { first_element_arg, last_element_arg },
-._character_type = is_whcar_arg ? character_type_enum::utf16_wchar
+    .u16_code_points = { first_element_arg, last_element_arg },
+.character_type = is_whcar_arg ? character_type_enum::utf16_wchar
                              : character_type_enum::utf16
             }
         );
@@ -3697,8 +3656,8 @@ struct prev_char32_error_factory
             prev_char32_error::prev_char32_error_code::
                 unexpected_high_surrogate,
             basic_unicode_error{
-._u16_code_points = { last_element_arg },
-._character_type = is_whcar_arg ? character_type_enum::utf16_wchar
+.u16_code_points = { last_element_arg },
+.character_type = is_whcar_arg ? character_type_enum::utf16_wchar
                              : character_type_enum::utf16
             }
         );
@@ -3713,8 +3672,8 @@ struct prev_char32_error_factory
             prev_char32_error::prev_char32_error_code::
                 no_valid_leading_byte_found,
             basic_unicode_error{
-                ._u8_code_points = array_arg,
-._character_type = character_type_enum::utf8
+                .u8_code_points = array_arg,
+.character_type = character_type_enum::utf8
             }
         );
     }
@@ -3729,9 +3688,9 @@ struct prev_char32_error_factory
             prev_char32_error::prev_char32_error_code::
                 leading_byte_sequence_length_mismatch,
             basic_unicode_error{
-    ._u8_code_points = char8_arr_arg,
-._auxillery_data = n_bytes_arg,
-._character_type = character_type_enum::utf8
+    .u8_code_points = char8_arr_arg,
+.auxillery_data = n_bytes_arg,
+.character_type = character_type_enum::utf8
             }
         );
     }
@@ -3745,9 +3704,9 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::invalid_utf8_byte,
             basic_unicode_error{
-._u8_code_points = char8_arr_arg,
-._auxillery_data = n_bytes_arg,
-._character_type = character_type_enum::utf8
+.u8_code_points = char8_arr_arg,
+.auxillery_data = n_bytes_arg,
+.character_type = character_type_enum::utf8
             }
         );
     }
@@ -3762,9 +3721,9 @@ struct prev_char32_error_factory
             prev_char32_error::prev_char32_error_code::
                 iterator_begin_reached_before_leading_byte,
             basic_unicode_error{
-._u8_code_points = char8_arr_arg,
-._auxillery_data = n_bytes_arg,
-._character_type = character_type_enum::utf8
+.u8_code_points = char8_arr_arg,
+.auxillery_data = n_bytes_arg,
+.character_type = character_type_enum::utf8
             }
         );
     }
@@ -3778,9 +3737,9 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
             basic_unicode_error{
-                ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
-                ._char32_character = char32_character_arg,
-                ._character_type = is_wchar_arg ? character_type_enum::utf32_wchar
+                .error_code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
+                .char32_character = char32_character_arg,
+                .character_type = is_wchar_arg ? character_type_enum::utf32_wchar
                 : character_type_enum::utf32
             }
         );
@@ -4286,11 +4245,11 @@ constexpr std::conditional_t<
     auto mk_error = [&](const basic_unicode_error::basic_unicode_error_code error_code_arg)
         {
             return basic_unicode_error{
-                ._code = error_code_arg,
-                ._u8_code_points = u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
-                ._char32_character = code_point_arg,
-                ._auxillery_data = static_cast<uint8_t>(sequence_length_arg),
-                ._character_type = character_type_enum::utf8
+                .error_code = error_code_arg,
+                .u8_code_points = u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
+                .char32_character = code_point_arg,
+                .auxillery_data = static_cast<uint8_t>(sequence_length_arg),
+                .character_type = character_type_enum::utf8
             };
         };
     if (code_point_arg < code_point_limits[sequence_length_arg])
@@ -4587,7 +4546,7 @@ constexpr std::u8string
                    u8"excluding the surrogate range U+D800 to U+DFFF. As ");
         msg.append(codepoint_as_hex_arg);
         msg.append(
-            is_surrogate(_char32_character)
+            is_surrogate(char32_character)
                 ? u8" falls within the surrogate range"
                 : u8" exceeds the maximum valid codepoint"
         );
@@ -4601,27 +4560,27 @@ constexpr std::u8string
             character_index_arg,
             chars_as_hex,
             n_code_units,
-            character_type(),
+            character_type,
             string_arg
         ));
     };
     using enum basic_unicode_error::basic_unicode_error_code;
-    switch (_code)
+    switch (error_code)
     {
     case invalid_utf32_code_point:
     {
         const u8string codepoint_as_hex = make_hex_from_char<
             true,
             hex_padding::min_four,
-            str_prefix::unicode_plus>(_char32_character);
+            str_prefix::unicode_plus>(char32_character);
         u8string chars_as_hex;
         chars_as_hex.append(
             make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
-                _char32_character
+                char32_character
             )
         );
         msg.append(generic_begin_str<Arg_Type>(
-            character_index_arg, chars_as_hex, 1, character_type(), string_arg
+            character_index_arg, chars_as_hex, 1, character_type, string_arg
         ));
         msg.append(u8" decodes to ");
         msg.append(codepoint_as_hex);
@@ -4634,14 +4593,14 @@ constexpr std::u8string
         const u8string codepoint_as_hex = make_hex_from_char<
             true,
             hex_padding::min_four,
-            str_prefix::unicode_plus>(_char32_character);
+            str_prefix::unicode_plus>(char32_character);
         u8string char_as_u8;
-        add_char_to_unicode_string(_char32_character, char_as_u8);
+        add_char_to_unicode_string(char32_character, char_as_u8);
         utf8_begin_str(
-            chars_to_hex(_u8_code_points, _auxillery_data), _auxillery_data
+            chars_to_hex(u8_code_points, auxillery_data), auxillery_data
         );
         msg.append(u8" form a ");
-        msg.append(small_number_as_string(_auxillery_data));
+        msg.append(small_number_as_string(auxillery_data));
         msg.append(u8"-byte sequence encoding ");
         msg.append(codepoint_as_hex);
         msg.append(u8". This is an overlong encoding — ");
@@ -4670,12 +4629,12 @@ constexpr std::u8string
         const u8string codepoint_as_hex = make_hex_from_char<
             true,
             hex_padding::min_four,
-            str_prefix::unicode_plus>(_char32_character);
+            str_prefix::unicode_plus>(char32_character);
         utf8_begin_str(
-            chars_to_hex(_u8_code_points, _auxillery_data), _auxillery_data
+            chars_to_hex(u8_code_points, auxillery_data), auxillery_data
         );
         msg.append(u8" form a ");
-        msg.append(small_number_as_string(_auxillery_data));
+        msg.append(small_number_as_string(auxillery_data));
         msg.append(u8"-byte sequence encoding ");
         msg.append(codepoint_as_hex);
         msg.append(u8". However, ");
@@ -4687,42 +4646,6 @@ constexpr std::u8string
         break;
     }
     return msg;
-}
-
-constexpr basic_unicode_error::basic_unicode_error_code
-    basic_unicode_error::code() const noexcept
-{
-    return _code;
-}
-
-constexpr const std::array<char8_t, 4>&
-    basic_unicode_error::u8_code_points() const noexcept
-{
-    return _u8_code_points;
-}
-
-constexpr char32_t
-    basic_unicode_error::char32_character() const noexcept
-{
-    return _char32_character;
-}
-
-constexpr std::uint8_t
-    basic_unicode_error::auxillery_data() const noexcept
-{
-    return _auxillery_data;
-}
-
-constexpr const std::array<char16_t, 2>&
-    basic_unicode_error::u16_code_points() const noexcept
-{
-    return _u16_code_points;
-}
-
-constexpr character_type_enum
-    basic_unicode_error::character_type() const noexcept
-{
-    return _character_type;
 }
 
 constexpr forward_scan_unicode_error::forward_scan_unicode_error(
@@ -4753,7 +4676,7 @@ constexpr std::u8string
             character_index_arg,
             chars_as_hex,
             n_code_units,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_arg
         ));
     };
@@ -4764,11 +4687,11 @@ constexpr std::u8string
             character_index_arg,
             chars_as_hex,
             n_code_units,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_arg
         ));
     };
-    auto u8_code_points{_basic_unicode_error.u8_code_points()};
+    auto u8_code_points{_basic_unicode_error.u8_code_points};
     switch (_code)
     {
     case invalid_leading_byte:
@@ -4844,8 +4767,8 @@ constexpr std::u8string
                  u8"the sequence is incomplete, it "}, // case 5
         };
         const auto& [expected_code_points, code_points_encountered, error_str]
-            = truncated_sequence_byte_table[_basic_unicode_error.auxillery_data(
-            )];
+            = truncated_sequence_byte_table[_basic_unicode_error.auxillery_data
+            ];
         utf8_begin_str(
             chars_to_hex(u8_code_points, code_points_encountered),
             code_points_encountered
@@ -4966,8 +4889,8 @@ constexpr std::u8string
         };
 
         const auto& [expected_code_point_size, invalid_code_point_indexes, numb_invalid_code_points, str_1, str_2, str_3]
-            = continuation_byte_error_table[_basic_unicode_error.auxillery_data(
-            )];
+            = continuation_byte_error_table[_basic_unicode_error.auxillery_data
+            ];
         u8string invalid_code_points;
         for (size_t idx{0}; idx < numb_invalid_code_points; ++idx)
         {
@@ -5000,7 +4923,7 @@ constexpr std::u8string
     case high_surrogate_then_end_of_stream:
     {
         utf16_begin_str(
-            chars_to_hex(_basic_unicode_error.u16_code_points(), 1), 1
+            chars_to_hex(_basic_unicode_error.u16_code_points, 1), 1
         );
         msg.append(
             u8" is a high surrogate, indicating the start of a surrogate "
@@ -5015,14 +4938,14 @@ constexpr std::u8string
     case high_surrogate_not_followed_by_low_surrogate:
     {
         utf16_begin_str(
-            chars_to_hex(_basic_unicode_error.u16_code_points(), 2), 2
+            chars_to_hex(_basic_unicode_error.u16_code_points, 2), 2
         );
         msg.append(
             u8" form the start of a surrogate pair. The first code unit ("
         );
         msg.append(
             make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
-                _basic_unicode_error.u16_code_points()[0]
+                _basic_unicode_error.u16_code_points[0]
             )
         );
         msg.append(u8") is a high surrogate, which must be followed by a low "
@@ -5030,7 +4953,7 @@ constexpr std::u8string
                    u8"However, the second code unit (");
         msg.append(
             make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
-                _basic_unicode_error.u16_code_points()[1]
+                _basic_unicode_error.u16_code_points[1]
             )
         );
         msg.append(u8") falls outside this range, and therefore the two code "
@@ -5041,7 +4964,7 @@ constexpr std::u8string
     case unexpected_low_surrogate:
     {
         utf16_begin_str(
-            chars_to_hex(_basic_unicode_error.u16_code_points(), 1), 1
+            chars_to_hex(_basic_unicode_error.u16_code_points, 1), 1
         );
         msg.append(
             u8" is a low surrogate. Low surrogates must always be preceded "
@@ -5269,13 +5192,13 @@ constexpr std::u8string
         const char32_t sequence[]          = {U'\\', _char32};
         const auto [units_as_hex, n_units] = u32string_as_code_units_hex(
             u32string_view(sequence, std::size(sequence)),
-            input_character_type()
+            inputcharacter_type()
         );
         u8string msg = generic_begin_str<ArgType>(
             _numeric_values[2],
             units_as_hex,
             n_units,
-            input_character_type(),
+            inputcharacter_type(),
             string_type_arg
         );
         msg.append(u8" form an escape sequence: a backslash followed by ");
@@ -5317,13 +5240,13 @@ constexpr std::u8string
             = hex_escape_anchor(n_digits_required, n_digits_read, _string);
         // Anchor: backslash, letter, then every digit read.
         const auto [units_as_hex, n_units]
-            = u32string_as_code_units_hex(sequence, input_character_type());
+            = u32string_as_code_units_hex(sequence, inputcharacter_type());
 
         u8string msg = generic_begin_str<ArgType>(
             _numeric_values[2],
             units_as_hex,
             n_units,
-            input_character_type(),
+            inputcharacter_type(),
             string_type_arg
         );
         msg.append(u8" form the start of the escape sequence '\\");
@@ -5359,12 +5282,12 @@ constexpr std::u8string
         const bool ascii_output
             = (_character_output_type == character_type_enum::ascii);
         const auto [units_as_hex, n_units]
-            = u32string_as_code_units_hex(U"\\", input_character_type());
+            = u32string_as_code_units_hex(U"\\", inputcharacter_type());
         u8string msg = generic_begin_str<ArgType>(
             _numeric_values[2],
             units_as_hex,
             n_units,
-            input_character_type(),
+            inputcharacter_type(),
             string_type_arg
         );
         msg.append(u8" is a backslash, indicating the start of an escape "
@@ -5383,13 +5306,13 @@ constexpr std::u8string
             = hex_escape_anchor(n_digits_required, n_digits_read, _string);
         sequence.push_back(_char32); // include the offending character
         const auto [units_as_hex, n_units]
-            = u32string_as_code_units_hex(sequence, input_character_type());
+            = u32string_as_code_units_hex(sequence, inputcharacter_type());
 
         u8string msg = generic_begin_str<ArgType>(
             _numeric_values[2],
             units_as_hex,
             n_units,
-            input_character_type(),
+            inputcharacter_type(),
             string_type_arg
         );
         msg.append(u8" form the start of the escape sequence '\\");
@@ -5443,7 +5366,7 @@ constexpr std::u8string
         const auto [letter, sequence]
             = hex_escape_anchor(n_digits, n_digits, _string);
         const auto [units_as_hex, n_units]
-            = u32string_as_code_units_hex(sequence, input_character_type());
+            = u32string_as_code_units_hex(sequence, inputcharacter_type());
         const u8string codepoint_as_hex = make_hex_from_char<
             true,
             hex_padding::min_four,
@@ -5454,7 +5377,7 @@ constexpr std::u8string
             _numeric_values[2],
             units_as_hex,
             n_units,
-            input_character_type(),
+            inputcharacter_type(),
             string_type_arg
         );
         msg.append(u8" form the escape sequence '\\");
@@ -5546,7 +5469,7 @@ constexpr std::u8string
     case ascii_out_of_range:
     {
         const auto [units_as_hex, n_units] = u32string_as_code_units_hex(
-            u32string_view(&_char32, 1), input_character_type()
+            u32string_view(&_char32, 1), inputcharacter_type()
         );
         const u8string codepoint_as_hex = make_hex_from_char<
             true,
@@ -5557,7 +5480,7 @@ constexpr std::u8string
             _numeric_values[2],
             units_as_hex,
             n_units,
-            input_character_type(),
+            inputcharacter_type(),
             string_type_arg
         );
         msg.append(n_units == 1 ? u8" encodes" : u8" encode");
@@ -5617,9 +5540,9 @@ constexpr char32_t
 }
 
 constexpr character_type_enum
-    from_formatted_string_error::input_character_type() const noexcept
+    from_formatted_string_error::inputcharacter_type() const noexcept
 {
-    return _forward_scan_error._basic_unicode_error.character_type();
+    return _forward_scan_error._basic_unicode_error.character_type;
 }
 
 template <typename ItteratorType>
@@ -5929,23 +5852,23 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         _error._forward_scan_unicode_error._basic_unicode_error
     };
     auto has_special_encoding
-        = special_char_as_string<char32_t>(basic_error_data._char32_character);
+        = special_char_as_string<char32_t>(basic_error_data.char32_character);
     auto print_func = [&]()
     {
         msg.append(u8" encode");
-        msg.append(basic_error_data._auxillery_data == 1 ? u8"s" : u8"");
+        msg.append(basic_error_data.auxillery_data == 1 ? u8"s" : u8"");
         msg.append(u8" the Unicode scalar value ");
         msg.append(make_hex_from_char<
                    true,
                    hex_padding::min_four,
-                   str_prefix::unicode_plus>(basic_error_data._char32_character)
+                   str_prefix::unicode_plus>(basic_error_data.char32_character)
         );
         if (has_special_encoding.has_value() == false
             || has_special_encoding.value().size() <= 2)
         {
             msg.append(u8" ('");
             msg.append(to_formatted_unicode_string<char8_t>(
-                basic_error_data._char32_character
+                basic_error_data.char32_character
             ));
             msg.append(u8"')");
         }
@@ -5956,7 +5879,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(make_hex_from_char<
                    true,
                    hex_padding::min_four,
-                   str_prefix::unicode_plus>(basic_error_data._char32_character)
+                   str_prefix::unicode_plus>(basic_error_data.char32_character)
         );
         msg.append(u8" falls outside this range, it cannot be represented as "
                    "ASCII, and the function was terminated.");
@@ -5967,11 +5890,11 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(generic_begin_str<string_arg>(
             _error._character_index,
             chars_to_hex(
-                basic_error_data._u8_code_points,
-                basic_error_data._auxillery_data
+                basic_error_data.u8_code_points,
+                basic_error_data.auxillery_data
             ),
-            basic_error_data._auxillery_data,
-            basic_error_data.character_type(),
+            basic_error_data.auxillery_data,
+            basic_error_data.character_type,
             str_arg
         ));
         print_func();
@@ -5980,11 +5903,11 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(generic_begin_str<string_arg>(
             _error._character_index,
             chars_to_hex(
-                basic_error_data._u16_code_points,
-                basic_error_data._auxillery_data
+                basic_error_data.u16_code_points,
+                basic_error_data.auxillery_data
             ),
-            basic_error_data._auxillery_data,
-            basic_error_data.character_type(),
+            basic_error_data.auxillery_data,
+            basic_error_data.character_type,
             str_arg
         ));
         print_func();
@@ -5993,11 +5916,11 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(generic_begin_str<string_arg>(
             _error._character_index,
             chars_to_hex(
-                std::array<char32_t, 1>{basic_error_data._char32_character},
-                basic_error_data._auxillery_data
+                std::array<char32_t, 1>{basic_error_data.char32_character},
+                basic_error_data.auxillery_data
             ),
-            basic_error_data._auxillery_data,
-            basic_error_data.character_type(),
+            basic_error_data.auxillery_data,
+            basic_error_data.character_type,
             str_arg
         ));
         print_func();
@@ -6153,9 +6076,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     case no_valid_leading_byte_found:
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u8_code_points(), 4),
+            chars_to_hex(_basic_unicode_error.u8_code_points, 4),
             4,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6177,19 +6100,19 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         break;
     case leading_byte_sequence_length_mismatch:
     {
-        const size_t  n_continuation_found{_basic_unicode_error.auxillery_data()
+        const size_t  n_continuation_found{_basic_unicode_error.auxillery_data
         };
         const size_t  total_units{n_continuation_found + 1};
-        const char8_t leading_byte{_basic_unicode_error.u8_code_points()[0]};
+        const char8_t leading_byte{_basic_unicode_error.u8_code_points[0]};
         const size_t expected_sequence_length{utf8_sequence_length(leading_byte)
         };
         const size_t expected_continuation{expected_sequence_length - 1};
         const bool   is_ascii{expected_sequence_length == 1};
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u8_code_points(), total_units),
+            chars_to_hex(_basic_unicode_error.u8_code_points, total_units),
             total_units,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6256,15 +6179,15 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     break;
     case invalid_utf8_byte:
     {
-        const size_t  n_continuation_found{_basic_unicode_error.auxillery_data()
+        const size_t  n_continuation_found{_basic_unicode_error.auxillery_data
         };
         const size_t  total_units{n_continuation_found + 1};
-        const char8_t invalid_byte{_basic_unicode_error.u8_code_points()[0]};
+        const char8_t invalid_byte{_basic_unicode_error.u8_code_points[0]};
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u8_code_points(), total_units),
+            chars_to_hex(_basic_unicode_error.u8_code_points, total_units),
             total_units,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_type_arg
         ));
         if (total_units == 1)
@@ -6306,15 +6229,15 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     break;
     case iterator_begin_reached_before_leading_byte:
     {
-        const size_t n_continuation_found{_basic_unicode_error.auxillery_data()
+        const size_t n_continuation_found{_basic_unicode_error.auxillery_data
         };
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
             chars_to_hex(
-                _basic_unicode_error.u8_code_points(), n_continuation_found
+                _basic_unicode_error.u8_code_points, n_continuation_found
             ),
             n_continuation_found,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6345,9 +6268,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     {
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u16_code_points(), 1),
+            chars_to_hex(_basic_unicode_error.u16_code_points, 1),
             1,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6369,9 +6292,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     {
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u16_code_points(), 2),
+            chars_to_hex(_basic_unicode_error.u16_code_points, 2),
             2,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_type_arg
         ));
         msg.append(u8" form the end of a surrogate "
@@ -6379,7 +6302,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(make_hex_from_char<
                    true,
                    hex_padding::full_width,
-                   str_prefix::zero_x>(_basic_unicode_error.u16_code_points()[1]
+                   str_prefix::zero_x>(_basic_unicode_error.u16_code_points[1]
         ));
         msg.append(u8") is a low surrogate, which must be preceded by a high "
                    u8"surrogate inclusively between 0xD800 and 0xDBFF. "
@@ -6387,7 +6310,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(make_hex_from_char<
                    true,
                    hex_padding::full_width,
-                   str_prefix::zero_x>(_basic_unicode_error.u16_code_points()[0]
+                   str_prefix::zero_x>(_basic_unicode_error.u16_code_points[0]
         ));
         msg.append(u8") falls outside this range, and therefore the two code "
                    u8"units ");
@@ -6398,9 +6321,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     {
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u16_code_points(), 1),
+            chars_to_hex(_basic_unicode_error.u16_code_points, 1),
             1,
-            _basic_unicode_error.character_type(),
+            _basic_unicode_error.character_type,
             string_type_arg
         ));
         msg.append(u8" is a high surrogate. When scanned forwards, high "
@@ -8158,9 +8081,9 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             invalid_leading_byte,
         basic_unicode_error{
-            ._code = basic_unicode_error::basic_unicode_error_code::generic_error,
-            ._u8_code_points = { code_points_arg },
-            . _character_type = character_type_enum::utf8
+            .error_code = basic_unicode_error::basic_unicode_error_code::generic_error,
+            .u8_code_points = { code_points_arg },
+            . character_type = character_type_enum::utf8
         }
     );
 }
@@ -8176,9 +8099,9 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             truncated_sequence,
         basic_unicode_error{
-            ._u8_code_points = code_points_arg,
-            ._auxillery_data = std::to_underlying(truncated_sequence_error_enum_arg),
-            ._character_type = character_type_enum::utf8
+            .u8_code_points = code_points_arg,
+            .auxillery_data = std::to_underlying(truncated_sequence_error_enum_arg),
+            .character_type = character_type_enum::utf8
         }
     );
 }
@@ -8194,9 +8117,9 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             invalid_continuation_byte,
         basic_unicode_error{
-    ._u8_code_points = u8_code_points_arg,
-    ._auxillery_data = std::to_underlying(sub_error_enum_arg),
-    ._character_type = character_type_enum::utf8
+    .u8_code_points = u8_code_points_arg,
+    .auxillery_data = std::to_underlying(sub_error_enum_arg),
+    .character_type = character_type_enum::utf8
         }
     );
 }
@@ -8212,11 +8135,11 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
         basic_unicode_error{
-            ._code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-._u8_code_points = u8_code_points_arg,
-._char32_character = char32_character_arg,
-._auxillery_data = code_points_encountered_arg,
-._character_type = character_type_enum::utf8
+            .error_code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
+.u8_code_points = u8_code_points_arg,
+.char32_character = char32_character_arg,
+.auxillery_data = code_points_encountered_arg,
+.character_type = character_type_enum::utf8
         }
     );
 }
@@ -8233,11 +8156,11 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
         basic_unicode_error{
-    ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
-._u8_code_points = u8_code_points_arg,
-._char32_character = char32_character_arg,
-._auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
-._character_type = character_type_enum::utf8
+    .error_code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
+.u8_code_points = u8_code_points_arg,
+.char32_character = char32_character_arg,
+.auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
+.character_type = character_type_enum::utf8
         }
     );
 }
@@ -8252,8 +8175,8 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             high_surrogate_then_end_of_stream,
         basic_unicode_error{
-            ._u16_code_points = { char16_character_arg },
-._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
+            .u16_code_points = { char16_character_arg },
+.character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                          : character_type_enum::utf16
         }
     );
@@ -8271,8 +8194,8 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             high_surrogate_not_followed_by_low_surrogate,
         basic_unicode_error{
-    ._u16_code_points = { char16_first_char_arg,  char16_second_char_arg },
-._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
+    .u16_code_points = { char16_first_char_arg,  char16_second_char_arg },
+.character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                          : character_type_enum::utf16
         }
     );
@@ -8288,8 +8211,8 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             unexpected_low_surrogate,
         basic_unicode_error{
-._u16_code_points = { char16_character_arg },
-._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
+.u16_code_points = { char16_character_arg },
+.character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                          : character_type_enum::utf16
         }
     );
@@ -8305,9 +8228,9 @@ constexpr forward_scan_unicode_error
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
         basic_unicode_error{
-            ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
-._char32_character = char32_character_arg,
-._character_type = is_wchar_arg ? character_type_enum::utf32_wchar
+            .error_code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
+.char32_character = char32_character_arg,
+.character_type = is_wchar_arg ? character_type_enum::utf32_wchar
             : character_type_enum::utf32
         }
     );
@@ -8331,10 +8254,10 @@ constexpr unicode_to_ascii_error
                 forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error,
                 basic_unicode_error{
-                    ._u8_code_points = utf8_chars_arg,
-._char32_character = character_arg,
-._auxillery_data = length_of_chars,
-._character_type = character_type_enum::utf8
+                    .u8_code_points = utf8_chars_arg,
+.char32_character = character_arg,
+.auxillery_data = length_of_chars,
+.character_type = character_type_enum::utf8
                 }
             ),
             partial_output_size_arg
@@ -8361,10 +8284,10 @@ constexpr unicode_to_ascii_error
                 forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error,
                 basic_unicode_error{
-    ._char32_character = character_arg,
-    ._auxillery_data = length_of_chars,
-    ._u16_code_points = utf16_chars_arg,
-    ._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
+    .char32_character = character_arg,
+    .auxillery_data = length_of_chars,
+    .u16_code_points = utf16_chars_arg,
+    .character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                                  : character_type_enum::utf16
                 }
             ),
@@ -8390,9 +8313,9 @@ constexpr unicode_to_ascii_error
                 forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error,
                 basic_unicode_error{
-                    ._char32_character = character_arg,
-                    ._auxillery_data = 1,
-                    ._character_type = is_wchar_arg ? character_type_enum::utf32_wchar
+                    .char32_character = character_arg,
+                    .auxillery_data = 1,
+                    .character_type = is_wchar_arg ? character_type_enum::utf32_wchar
                                  : character_type_enum::utf32
                 }
             ),
@@ -8471,8 +8394,8 @@ constexpr from_formatted_string_error
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
             basic_unicode_error{
-                ._char32_character = next_char32_arg,
-._character_type = character_type_arg
+                .char32_character = next_char32_arg,
+.character_type = character_type_arg
             }
         ),
         std::string_view(),
@@ -8514,7 +8437,7 @@ constexpr from_formatted_string_error
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
             basic_unicode_error{
-._character_type = character_input_type_arg
+.character_type = character_input_type_arg
             }
         ),
         std::string_view(),
@@ -8538,8 +8461,8 @@ constexpr from_formatted_string_error
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
             basic_unicode_error{
-                ._char32_character = next_char32_arg,
-._character_type = character_input_type_arg
+                .char32_character = next_char32_arg,
+.character_type = character_input_type_arg
             }
         ),
         std::string_view(),
@@ -8586,7 +8509,7 @@ constexpr from_formatted_string_error
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
             basic_unicode_error{
-._character_type = character_input_type_arg
+.character_type = character_input_type_arg
             }
         ),
         hex_digits_arg,
@@ -8613,8 +8536,8 @@ constexpr from_formatted_string_error
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
             basic_unicode_error{
-    ._char32_character = chars_to_read_arg,
-._character_type = character_input_type_arg
+    .char32_character = chars_to_read_arg,
+.character_type = character_input_type_arg
             }
         ),
         hex_digits_arg,
@@ -8641,8 +8564,8 @@ constexpr from_formatted_string_error
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
             basic_unicode_error{
-                ._char32_character = encoded_char_arg,
-._character_type = character_input_type_arg
+                .char32_character = encoded_char_arg,
+.character_type = character_input_type_arg
             }
         ),
         hex_digits_arg,
@@ -8664,7 +8587,7 @@ constexpr from_formatted_string_error
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
             basic_unicode_error{
-._character_type = input_type_arg
+.character_type = input_type_arg
             }
         ),
         std::string_view(),

@@ -60,18 +60,18 @@ inline void
         rv.append("]");
         return rv;
     };
-    REQUIRE(error_l_arg.code() == error_r_arg.code());
+    REQUIRE(error_l_arg.error_code == error_r_arg.error_code);
     INFO(
-        "error l arg code points = " << arr_to_str(error_l_arg.u8_code_points())
+        "error l arg code points = " << arr_to_str(error_l_arg.u8_code_points)
     );
     INFO(
-        "error r arg code points = " << arr_to_str(error_r_arg.u8_code_points())
+        "error r arg code points = " << arr_to_str(error_r_arg.u8_code_points)
     );
-    REQUIRE(error_l_arg.u8_code_points() == error_r_arg.u8_code_points());
-    REQUIRE(error_l_arg.char32_character() == error_r_arg.char32_character());
-    REQUIRE(error_l_arg.auxillery_data() == error_r_arg.auxillery_data());
-    REQUIRE(error_l_arg.u16_code_points() == error_r_arg.u16_code_points());
-    REQUIRE(error_l_arg.character_type() == error_r_arg.character_type());
+    REQUIRE(error_l_arg.u8_code_points == error_r_arg.u8_code_points);
+    REQUIRE(error_l_arg.char32_character == error_r_arg.char32_character);
+    REQUIRE(error_l_arg.auxillery_data == error_r_arg.auxillery_data);
+    REQUIRE(error_l_arg.u16_code_points == error_r_arg.u16_code_points);
+    REQUIRE(error_l_arg.character_type == error_r_arg.character_type);
 }
 
 inline void
