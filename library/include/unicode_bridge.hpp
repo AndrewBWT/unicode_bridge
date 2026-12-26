@@ -3366,20 +3366,6 @@ constexpr bool dependent_false = false; // workaround before CWG2518/P2593R1
 struct forward_scan_unicode_error_factory
 {
 
-    /*static constexpr forward_scan_unicode_error
-        invalid_continuation_byte(
-            const std::array<char8_t, 4>& u8_code_points_arg,
-            const forward_scan_unicode_error::
-                invalid_continuation_byte_sub_error sub_error_enum_arg
-        ) noexcept;*/
-
-    static constexpr forward_scan_unicode_error
-        invalid_utf32_code_point_after_utf8_conversion(
-            const std::array<char8_t, 4>& u8_code_points_arg,
-            const std::uint8_t            code_points_encountered_arg,
-            const char32_t                char32_character_arg
-        ) noexcept;
-
     static constexpr forward_scan_unicode_error
         high_surrogate_then_end_of_stream(
             const char16_t char16_character_arg,
@@ -8013,27 +7999,6 @@ constexpr std::basic_string_view<To>
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
-
-constexpr forward_scan_unicode_error
-    forward_scan_unicode_error_factory::
-        invalid_utf32_code_point_after_utf8_conversion(
-            const std::array<char8_t, 4>& u8_code_points_arg,
-            const std::uint8_t            code_points_encountered_arg,
-            const char32_t                char32_character_arg
-        ) noexcept
-{
-    return forward_scan_unicode_error(
-        forward_scan_unicode_error::forward_scan_unicode_error_code::
-            basic_unicode_error,
-        basic_unicode_error{
-    .error_code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
-.u8_code_points = u8_code_points_arg,
-.char32_character = char32_character_arg,
-.auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
-.character_type = character_type_enum::utf8
-        }
-    );
-}
 
 constexpr forward_scan_unicode_error
     forward_scan_unicode_error_factory::high_surrogate_then_end_of_stream(

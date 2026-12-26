@@ -682,20 +682,20 @@ inline unicode_bridge::forward_scan_unicode_error
     using namespace unicode_bridge;
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
-        truncated_sequence,
+            truncated_sequence,
         basic_unicode_error{
-            .u8_code_points
-            = chars_arg,
+            .u8_code_points = chars_arg,
             .auxillery_data = std::to_underlying(sub_error_arg),
             .character_type = character_type_enum::utf8
         }
     );
 }
 
-inline unicode_bridge::forward_scan_unicode_error mk_invalid_continuation_byte(
+inline unicode_bridge::forward_scan_unicode_error
+    mk_invalid_continuation_byte(
         const std::array<char8_t, 4>& u8_code_points_arg,
-        const unicode_bridge::forward_scan_unicode_error::invalid_continuation_byte_sub_error
-            sub_error_enum_arg
+        const unicode_bridge::forward_scan_unicode_error::
+            invalid_continuation_byte_sub_error sub_error_enum_arg
     ) noexcept
 {
     using namespace unicode_bridge;
@@ -703,29 +703,53 @@ inline unicode_bridge::forward_scan_unicode_error mk_invalid_continuation_byte(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             invalid_continuation_byte,
         basic_unicode_error{
-    .u8_code_points = u8_code_points_arg,
-    .auxillery_data = std::to_underlying(sub_error_enum_arg),
-    .character_type = character_type_enum::utf8
+            .u8_code_points = u8_code_points_arg,
+            .auxillery_data = std::to_underlying(sub_error_enum_arg),
+            .character_type = character_type_enum::utf8
         }
     );
 }
 
-inline unicode_bridge::forward_scan_unicode_error mk_overlong_encoding(
-    const std::array<char8_t, 4>& u8_code_points_arg,
-    const std::uint8_t            code_points_encountered_arg,
-    const char32_t                char32_character_arg
-) noexcept
+inline unicode_bridge::forward_scan_unicode_error
+    mk_overlong_encoding(
+        const std::array<char8_t, 4>& u8_code_points_arg,
+        const std::uint8_t            code_points_encountered_arg,
+        const char32_t                char32_character_arg
+    ) noexcept
 {
     using namespace unicode_bridge;
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
-        basic_unicode_error,
+            basic_unicode_error,
         basic_unicode_error{
-            .error_code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-.u8_code_points = u8_code_points_arg,
-.char32_character = char32_character_arg,
-.auxillery_data = code_points_encountered_arg,
-.character_type = character_type_enum::utf8
+            .error_code
+            = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
+            .u8_code_points   = u8_code_points_arg,
+            .char32_character = char32_character_arg,
+            .auxillery_data   = code_points_encountered_arg,
+            .character_type   = character_type_enum::utf8
+        }
+    );
+}
+
+inline unicode_bridge::forward_scan_unicode_error
+    mk_invalid_utf32_code_point_after_utf8_conversion(
+        const std::array<char8_t, 4>& u8_code_points_arg,
+        const std::uint8_t            code_points_encountered_arg,
+        const char32_t                char32_character_arg
+    ) noexcept
+{
+    using namespace unicode_bridge;
+    return forward_scan_unicode_error(
+        forward_scan_unicode_error::forward_scan_unicode_error_code::
+            basic_unicode_error,
+        basic_unicode_error{
+            .error_code = basic_unicode_error::basic_unicode_error_code::
+                invalid_utf32_code_point_after_utf8_conversion,
+            .u8_code_points   = u8_code_points_arg,
+            .char32_character = char32_character_arg,
+            .auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
+            .character_type = character_type_enum::utf8
         }
     );
 }
@@ -1042,8 +1066,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xED, 0xA0, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xA0),
                           static_cast<char8_t>(0x80),
@@ -1053,8 +1076,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xED, 0xAF, 0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xAF),
                           static_cast<char8_t>(0xBF),
@@ -1064,8 +1086,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xED, 0xB0, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xB0),
                           static_cast<char8_t>(0x80),
@@ -1075,8 +1096,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xED, 0xBF, 0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xBF),
                           static_cast<char8_t>(0xBF),
@@ -1086,8 +1106,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF4, 0x90, 0x80, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xF4),
                           static_cast<char8_t>(0x90),
                           static_cast<char8_t>(0x80),
@@ -1097,8 +1116,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF7, 0xBF, 0xBF, 0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xF7),
                           static_cast<char8_t>(0xBF),
                           static_cast<char8_t>(0xBF),
@@ -1109,8 +1127,7 @@ std::vector<std::tuple<
             {u8string(u8"abc")
                  + mk_unicode<char8_t>({0xED, 0xA0, 0x80}, u8"def"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 3, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 3, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xA0),
                           static_cast<char8_t>(0x80),
@@ -2630,8 +2647,8 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xED, 0xA0, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, 
+                     mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xA0),
                           static_cast<char8_t>(0x80),
@@ -2641,8 +2658,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xED, 0xAF, 0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xAF),
                           static_cast<char8_t>(0xBF),
@@ -2652,8 +2668,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xED, 0xB0, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xB0),
                           static_cast<char8_t>(0x80),
@@ -2663,8 +2678,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xED, 0xBF, 0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xBF),
                           static_cast<char8_t>(0xBF),
@@ -2674,8 +2688,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF4, 0x90, 0x80, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xF4),
                           static_cast<char8_t>(0x90),
                           static_cast<char8_t>(0x80),
@@ -2685,8 +2698,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF7, 0xBF, 0xBF, 0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 0, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xF7),
                           static_cast<char8_t>(0xBF),
                           static_cast<char8_t>(0xBF),
@@ -2697,8 +2709,7 @@ std::vector<std::tuple<
             {u8string(u8"abc")
                  + mk_unicode<char8_t>({0xED, 0xA0, 0x80}, u8"def"),
              unicode_conversion_error(
-                 3, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 3, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xA0),
                           static_cast<char8_t>(0x80),
@@ -3660,93 +3671,75 @@ std::vector<std::tuple<
 
             // truncated sequence at offset 0
             {mk_unicode<char8_t>({0xC2}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
+             0, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_2_found_1
-                 )
-             )},
+                     expected_2_found_1
+             ))},
             {mk_unicode<char8_t>({0xE2}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
+             0, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_1
-                 )
-             )},
+                     expected_3_found_1
+             ))},
             {mk_unicode<char8_t>({0xE2, 0x80}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xE2),
-                      static_cast<char8_t>(0x80),
-                      u8'\0',
-                      u8'\0'},
+             0, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xE2),
+                  static_cast<char8_t>(0x80),
+                  u8'\0',
+                  u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_2
-                 )
-             )},
+                     expected_3_found_2
+             ))},
             {mk_unicode<char8_t>({0xF0}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
+             0, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_1
-                 )
-             )},
+                     expected_4_found_1
+             ))},
             {mk_unicode<char8_t>({0xF0, 0x90}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xF0),
-                      static_cast<char8_t>(0x90),
-                      u8'\0',
-                      u8'\0'},
+             0, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xF0),
+                  static_cast<char8_t>(0x90),
+                  u8'\0',
+                  u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_2
-                 )
-             )},
+                     expected_4_found_2
+             ))},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xF0),
-                      static_cast<char8_t>(0x90),
-                      static_cast<char8_t>(0x80),
-                      u8'\0'},
+             0, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xF0),
+                  static_cast<char8_t>(0x90),
+                  static_cast<char8_t>(0x80),
+                  u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_3
-                 )
-             )},
+                     expected_4_found_3
+             ))},
             // truncated sequence mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC2}),
-             1, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
+             1, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_2_found_1
-                 )
-             )},
+                     expected_2_found_1
+             ))},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE2, 0x80}),
-             2, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xE2),
-                      static_cast<char8_t>(0x80),
-                      u8'\0',
-                      u8'\0'},
+             2, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xE2),
+                  static_cast<char8_t>(0x80),
+                  u8'\0',
+                  u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_2
-                 )
-             )},
+                     expected_3_found_2
+             ))},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
-             3, next_char32_error_factory::mk_forward_error(
-                 mk_truncated_sequence(
-                     {static_cast<char8_t>(0xF0),
-                      static_cast<char8_t>(0x90),
-                      static_cast<char8_t>(0x80),
-                      u8'\0'},
+             3, next_char32_error_factory::mk_forward_error(mk_truncated_sequence(
+                 {static_cast<char8_t>(0xF0),
+                  static_cast<char8_t>(0x90),
+                  static_cast<char8_t>(0x80),
+                  u8'\0'},
              forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_3
-                 )
-             )},
+                     expected_4_found_3
+             ))},
 
             // invalid continuation byte at offset 0
             {mk_unicode<char8_t>({0xC2, 0x20}),
@@ -3860,82 +3853,67 @@ std::vector<std::tuple<
              )},
             // overlong at offset 0
             {mk_unicode<char8_t>({0xC0, 0x80}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_overlong_encoding(
-                     {static_cast<char8_t>(0xC0),
-                      static_cast<char8_t>(0x80),
-                      static_cast<char8_t>(0x00),
-                      static_cast<char8_t>(0x00)},
+             0, next_char32_error_factory::mk_forward_error(mk_overlong_encoding(
+                 {static_cast<char8_t>(0xC0),
+                  static_cast<char8_t>(0x80),
+                  static_cast<char8_t>(0x00),
+                  static_cast<char8_t>(0x00)},
              2, U'\0'
-                 )
-             )},
+             ))},
             {mk_unicode<char8_t>({0xC1, 0xBF}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_overlong_encoding(
-                     {static_cast<char8_t>(0xC1),
-                      static_cast<char8_t>(0xBF),
-                      static_cast<char8_t>(0x00),
-                      static_cast<char8_t>(0x00)},
+             0, next_char32_error_factory::mk_forward_error(mk_overlong_encoding(
+                 {static_cast<char8_t>(0xC1),
+                  static_cast<char8_t>(0xBF),
+                  static_cast<char8_t>(0x00),
+                  static_cast<char8_t>(0x00)},
              2, U'\u007F'
-                 )
-             )},
+             ))},
             {mk_unicode<char8_t>({0xE0, 0x9F, 0xBF}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_overlong_encoding(
-                     {static_cast<char8_t>(0xE0),
-                      static_cast<char8_t>(0x9F),
-                      static_cast<char8_t>(0xBF),
-                      static_cast<char8_t>(0x00)},
+             0, next_char32_error_factory::mk_forward_error(mk_overlong_encoding(
+                 {static_cast<char8_t>(0xE0),
+                  static_cast<char8_t>(0x9F),
+                  static_cast<char8_t>(0xBF),
+                  static_cast<char8_t>(0x00)},
              3, U'\u07FF'
-                 )
-             )},
+             ))},
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0x80}),
-             0, next_char32_error_factory::mk_forward_error(
-                 mk_overlong_encoding(
-                     {static_cast<char8_t>(0xF0),
-                      static_cast<char8_t>(0x80),
-                      static_cast<char8_t>(0x80),
-                      static_cast<char8_t>(0x80)},
+             0, next_char32_error_factory::mk_forward_error(mk_overlong_encoding(
+                 {static_cast<char8_t>(0xF0),
+                  static_cast<char8_t>(0x80),
+                  static_cast<char8_t>(0x80),
+                  static_cast<char8_t>(0x80)},
              4, U'\0'
-                 )
-             )},
+             ))},
 
             // overlong mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC0, 0x80}),
-             1, next_char32_error_factory::mk_forward_error(
-                 mk_overlong_encoding(
-                     {static_cast<char8_t>(0xC0),
-                      static_cast<char8_t>(0x80),
-                      static_cast<char8_t>(0x00),
-                      static_cast<char8_t>(0x00)},
+             1, next_char32_error_factory::mk_forward_error(mk_overlong_encoding(
+                 {static_cast<char8_t>(0xC0),
+                  static_cast<char8_t>(0x80),
+                  static_cast<char8_t>(0x00),
+                  static_cast<char8_t>(0x00)},
              2, U'\0'
-                 )
-             )},
+             ))},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE0, 0x9F, 0xBF}),
-             2, next_char32_error_factory::mk_forward_error(
-                 mk_overlong_encoding(
-                     {static_cast<char8_t>(0xE0),
-                      static_cast<char8_t>(0x9F),
-                      static_cast<char8_t>(0xBF),
-                      static_cast<char8_t>(0x00)},
+             2, next_char32_error_factory::mk_forward_error(mk_overlong_encoding(
+                 {static_cast<char8_t>(0xE0),
+                  static_cast<char8_t>(0x9F),
+                  static_cast<char8_t>(0xBF),
+                  static_cast<char8_t>(0x00)},
              3, U'\u07FF'
-                 )
-             )},
+             ))},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0x80}),
-             3, next_char32_error_factory::mk_forward_error(
-                 mk_overlong_encoding(
-                     {static_cast<char8_t>(0xF0),
-                      static_cast<char8_t>(0x80),
-                      static_cast<char8_t>(0x80),
-                      static_cast<char8_t>(0x80)},
+             3, next_char32_error_factory::mk_forward_error(mk_overlong_encoding(
+                 {static_cast<char8_t>(0xF0),
+                  static_cast<char8_t>(0x80),
+                  static_cast<char8_t>(0x80),
+                  static_cast<char8_t>(0x80)},
              4, U'\0'
-                 )
-             )},
+             ))},
             // surrogates / out of range at offset 0
             {mk_unicode<char8_t>({0xED, 0xA0, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xA0),
                           static_cast<char8_t>(0x80),
@@ -3945,8 +3923,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xED, 0xBF, 0xBF}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xBF),
                           static_cast<char8_t>(0xBF),
@@ -3956,8 +3933,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF4, 0x90, 0x80, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xF4),
                           static_cast<char8_t>(0x90),
                           static_cast<char8_t>(0x80),
@@ -3968,8 +3944,7 @@ std::vector<std::tuple<
             // surrogates / out of range mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xED, 0xA0, 0x80}),
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xA0),
                           static_cast<char8_t>(0x80),
@@ -3979,8 +3954,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xED, 0xBF, 0xBF}),
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xBF),
                           static_cast<char8_t>(0xBF),
@@ -3990,8 +3964,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF4, 0x90, 0x80, 0x80}),
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xF4),
                           static_cast<char8_t>(0x90),
                           static_cast<char8_t>(0x80),
@@ -8246,8 +8219,7 @@ std::vector<std::tuple<
              u8"valid "
              u8"Unicode scalar value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 10, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xED),
                           static_cast<char8_t>(0xA0),
                           static_cast<char8_t>(0x80),
@@ -8269,8 +8241,7 @@ std::vector<std::tuple<
              u8"the "
              u8"function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::
-                     invalid_utf32_code_point_after_utf8_conversion(
+                 10, mk_invalid_utf32_code_point_after_utf8_conversion(
                          {static_cast<char8_t>(0xF4),
                           static_cast<char8_t>(0x90),
                           static_cast<char8_t>(0x80),
