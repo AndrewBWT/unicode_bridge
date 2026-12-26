@@ -659,35 +659,18 @@ public:
         generic_error
     };
 public:
-    //! Enum error code.
+    //! The object's enum code
     basic_unicode_error_code _code;
     //! Stores UTF-8 bytes.
-    std::array<char8_t, 4> _u8_code_points;
+    std::array<char8_t, 4> _u8_code_points   = {};
     //! Stores a single UTF-32 character.
-    char32_t _char32_character;
+    char32_t _char32_character               = U'\0';
     //! Auxiliary data. Used for storing limits on arrays and enum values.
-    std::uint8_t _auxillery_data;
+    std::uint8_t _auxillery_data             = 0;
     //! Stores two UTF-16 characters.
-    std::array<char16_t, 2> _u16_code_points;
+    std::array<char16_t, 2> _u16_code_points = {};
     //! The character type of the original input.
-    character_type_enum _character_type;
-    /*!
-     * @brief Constructs basic_unicode_error object.
-     * @param code_arg The enum value.
-     * @param u8_code_points_arg The UTF-8 array value.
-     * @param char32_character_arg The UTF-32 character value.
-     * @param auxillery_data_arg The auxiliary data value.
-     * @param u16_code_points_arg The UTF-16 array value.
-     * @param character_type_arg The character type of the original input.
-     */
-    constexpr basic_unicode_error(
-        const basic_unicode_error_code code_arg,
-        const std::array<char8_t, 4>&  u8_code_points_arg,
-        const char32_t                 char32_character_arg,
-        const std::uint8_t             auxillery_data_arg,
-        const std::array<char16_t, 2>& u16_code_points_arg,
-        const character_type_enum      character_type_arg
-    ) noexcept;
+    character_type_enum _character_type      = character_type_enum::ascii;
     /*!
      * @brief Given a character index and a string object, creates the error
      * message for the object.
@@ -3627,14 +3610,7 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::iterator_end,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                0,
-                {u'\0', u'\0'},
-                character_type_enum::ascii
-            )
+            basic_unicode_error{}
         );
     }
 
@@ -3647,14 +3623,13 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
-                u8_code_points_arg,
-                char32_character_arg,
-                static_cast<uint8_t>(code_points_encountered_arg),
-                { u'\0',u'\0' },
-                character_type_enum::utf8
-            )
+            basic_unicode_error{
+                ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
+                ._u8_code_points = u8_code_points_arg,
+                ._char32_character = char32_character_arg,
+                ._auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
+                ._character_type = character_type_enum::utf8
+            }
         );
     }
 
@@ -3667,14 +3642,13 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-                u8_code_points_arg,
-                char32_character_arg,
-                code_points_encountered_arg,
-                { u'\0', u'\0' },
-                character_type_enum::utf8
-            )
+            basic_unicode_error{
+    ._code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
+    ._u8_code_points = u8_code_points_arg,
+    ._char32_character = char32_character_arg,
+    ._auxillery_data = code_points_encountered_arg,
+    ._character_type = character_type_enum::utf8
+            }
         );
     }
 
@@ -3687,15 +3661,11 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::
                 low_surrogate_then_start_of_stream,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                0,
-                {last_element_arg, u'\0'},
-                is_whcar_arg ? character_type_enum::utf16_wchar
+            basic_unicode_error{
+                ._u16_code_points = { last_element_arg },
+._character_type = is_whcar_arg ? character_type_enum::utf16_wchar
                              : character_type_enum::utf16
-            )
+            }
         );
     }
 
@@ -3709,15 +3679,11 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::
                 low_surrogate_not_preceded_by_high_surrogate,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                0,
-                {first_element_arg, last_element_arg},
-                is_whcar_arg ? character_type_enum::utf16_wchar
+            basic_unicode_error{
+    ._u16_code_points = { first_element_arg, last_element_arg },
+._character_type = is_whcar_arg ? character_type_enum::utf16_wchar
                              : character_type_enum::utf16
-            )
+            }
         );
     }
 
@@ -3730,15 +3696,11 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::
                 unexpected_high_surrogate,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                0,
-                {last_element_arg, u'\0'},
-                is_whcar_arg ? character_type_enum::utf16_wchar
+            basic_unicode_error{
+._u16_code_points = { last_element_arg },
+._character_type = is_whcar_arg ? character_type_enum::utf16_wchar
                              : character_type_enum::utf16
-            )
+            }
         );
     }
 
@@ -3750,14 +3712,10 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::
                 no_valid_leading_byte_found,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                array_arg,
-                U'\0',
-                0,
-                {u'\0', u'\0'},
-                character_type_enum::utf8
-            )
+            basic_unicode_error{
+                ._u8_code_points = array_arg,
+._character_type = character_type_enum::utf8
+            }
         );
     }
 
@@ -3770,14 +3728,11 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::
                 leading_byte_sequence_length_mismatch,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                char8_arr_arg,
-                U'\0',
-                n_bytes_arg,
-                {u'\0', u'\0'},
-                character_type_enum::utf8
-            )
+            basic_unicode_error{
+    ._u8_code_points = char8_arr_arg,
+._auxillery_data = n_bytes_arg,
+._character_type = character_type_enum::utf8
+            }
         );
     }
 
@@ -3789,14 +3744,11 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::invalid_utf8_byte,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                char8_arr_arg,
-                U'\0',
-                n_bytes_arg,
-                {u'\0', u'\0'},
-                character_type_enum::utf8
-            )
+            basic_unicode_error{
+._u8_code_points = char8_arr_arg,
+._auxillery_data = n_bytes_arg,
+._character_type = character_type_enum::utf8
+            }
         );
     }
 
@@ -3809,14 +3761,11 @@ struct prev_char32_error_factory
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::
                 iterator_begin_reached_before_leading_byte,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                char8_arr_arg,
-                U'\0',
-                n_bytes_arg,
-                {u'\0', u'\0'},
-                character_type_enum::utf8
-            )
+            basic_unicode_error{
+._u8_code_points = char8_arr_arg,
+._auxillery_data = n_bytes_arg,
+._character_type = character_type_enum::utf8
+            }
         );
     }
 
@@ -3828,15 +3777,12 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
-                { u8'\0', u8'\0', u8'\0', u8'\0' },
-                char32_character_arg,
-                0,
-                { u'\0', u'\0' },
-                is_wchar_arg ? character_type_enum::utf32_wchar
+            basic_unicode_error{
+                ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
+                ._char32_character = char32_character_arg,
+                ._character_type = is_wchar_arg ? character_type_enum::utf32_wchar
                 : character_type_enum::utf32
-            )
+            }
         );
     }
 };
@@ -4337,18 +4283,21 @@ constexpr std::conditional_t<
     constexpr array<char32_t, 5> code_point_limits{
         0b0, 0b0, 0b1000'0000, 0b1000'0000'0000, 0b0001'0000'0000'0000'0000
     };
+    auto mk_error = [&](const basic_unicode_error::basic_unicode_error_code error_code_arg)
+        {
+            return basic_unicode_error{
+                ._code = error_code_arg,
+                ._u8_code_points = u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
+                ._char32_character = code_point_arg,
+                ._auxillery_data = static_cast<uint8_t>(sequence_length_arg),
+                ._character_type = character_type_enum::utf8
+            };
+        };
     if (code_point_arg < code_point_limits[sequence_length_arg])
     {
         if constexpr (Return_Reason)
         {
-            return unexpected(basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-                u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
-                code_point_arg,
-                static_cast<uint8_t>(sequence_length_arg),
-                {u'\0',u'\0'},
-                character_type_enum::utf8
-            ));
+            return unexpected(mk_error(basic_unicode_error::basic_unicode_error_code::overlong_encoding));
         }
         else
         {
@@ -4359,14 +4308,7 @@ constexpr std::conditional_t<
     {
         if constexpr (Return_Reason)
         {
-            return unexpected(basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
-                u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
-                code_point_arg,
-                static_cast<uint8_t>(sequence_length_arg),
-                { u'\0',u'\0' },
-                character_type_enum::utf8
-            ));
+            return unexpected(mk_error(basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion));
         }
         else
         {
@@ -4622,21 +4564,6 @@ UNICODE_BRIDGE_NS_END
 
 // ---- Implementations ---- //
 UNICODE_BRIDGE_NS_BEGIN
-constexpr basic_unicode_error::basic_unicode_error(
-    const basic_unicode_error_code code_arg,
-    const std::array<char8_t, 4>&  u8_code_points_arg,
-    const char32_t                 char32_character_arg,
-    const std::uint8_t             auxillery_data_arg,
-    const std::array<char16_t, 2>& u16_code_points_arg,
-    const character_type_enum      character_type_arg
-) noexcept
-    : _code(code_arg)
-    , _u8_code_points(u8_code_points_arg)
-    , _char32_character(char32_character_arg)
-    , _auxillery_data(auxillery_data_arg)
-    , _u16_code_points(u16_code_points_arg)
-    , _character_type(character_type_arg)
-{}
 
 template <typename Arg_Type, typename String_Type>
 requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
@@ -8230,14 +8157,11 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             invalid_leading_byte,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::generic_error,
-            {code_points_arg, u8'\0', u8'\0', u8'\0'},
-            U'\0',
-            0,
-            {u'\0', u'\0'},
-            character_type_enum::utf8
-        )
+        basic_unicode_error{
+            ._code = basic_unicode_error::basic_unicode_error_code::generic_error,
+            ._u8_code_points = { code_points_arg },
+            . _character_type = character_type_enum::utf8
+        }
     );
 }
 
@@ -8251,14 +8175,11 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             truncated_sequence,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::generic_error,
-            code_points_arg,
-            U'\0',
-            std::to_underlying(truncated_sequence_error_enum_arg),
-            {u'\0', u'\0'},
-            character_type_enum::utf8
-        )
+        basic_unicode_error{
+            ._u8_code_points = code_points_arg,
+            ._auxillery_data = std::to_underlying(truncated_sequence_error_enum_arg),
+            ._character_type = character_type_enum::utf8
+        }
     );
 }
 
@@ -8272,14 +8193,11 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             invalid_continuation_byte,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::generic_error,
-            u8_code_points_arg,
-            U'\0',
-            std::to_underlying(sub_error_enum_arg),
-            {u'\0', u'\0'},
-            character_type_enum::utf8
-        )
+        basic_unicode_error{
+    ._u8_code_points = u8_code_points_arg,
+    ._auxillery_data = std::to_underlying(sub_error_enum_arg),
+    ._character_type = character_type_enum::utf8
+        }
     );
 }
 
@@ -8293,14 +8211,13 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-            u8_code_points_arg,
-            char32_character_arg,
-            code_points_encountered_arg,
-            { u'\0', u'\0' },
-            character_type_enum::utf8
-        )
+        basic_unicode_error{
+            ._code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
+._u8_code_points = u8_code_points_arg,
+._char32_character = char32_character_arg,
+._auxillery_data = code_points_encountered_arg,
+._character_type = character_type_enum::utf8
+        }
     );
 }
 
@@ -8315,14 +8232,13 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
-            u8_code_points_arg,
-            char32_character_arg,
-            static_cast<uint8_t>(code_points_encountered_arg),
-            { u'\0',u'\0' },
-            character_type_enum::utf8
-        )
+        basic_unicode_error{
+    ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
+._u8_code_points = u8_code_points_arg,
+._char32_character = char32_character_arg,
+._auxillery_data = static_cast<uint8_t>(code_points_encountered_arg),
+._character_type = character_type_enum::utf8
+        }
     );
 }
 
@@ -8335,15 +8251,11 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             high_surrogate_then_end_of_stream,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::generic_error,
-            {u8'\0', u8'\0', u8'\0', u8'\0'},
-            U'\0',
-            0,
-            {char16_character_arg, u'\0'},
-            is_wchar_arg ? character_type_enum::utf16_wchar
+        basic_unicode_error{
+            ._u16_code_points = { char16_character_arg },
+._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                          : character_type_enum::utf16
-        )
+        }
     );
 }
 
@@ -8358,15 +8270,11 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             high_surrogate_not_followed_by_low_surrogate,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::generic_error,
-            {u8'\0', u8'\0', u8'\0', u8'\0'},
-            U'\0',
-            0,
-            {char16_first_char_arg, char16_second_char_arg},
-            is_wchar_arg ? character_type_enum::utf16_wchar
+        basic_unicode_error{
+    ._u16_code_points = { char16_first_char_arg,  char16_second_char_arg },
+._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                          : character_type_enum::utf16
-        )
+        }
     );
 }
 
@@ -8379,15 +8287,11 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             unexpected_low_surrogate,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::generic_error,
-            {u8'\0', u8'\0', u8'\0', u8'\0'},
-            U'\0',
-            0,
-            {char16_character_arg, u'\0'},
-            is_wchar_arg ? character_type_enum::utf16_wchar
+        basic_unicode_error{
+._u16_code_points = { char16_character_arg },
+._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                          : character_type_enum::utf16
-        )
+        }
     );
 }
 
@@ -8400,15 +8304,12 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
-        basic_unicode_error(
-            basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
-            { u8'\0', u8'\0', u8'\0', u8'\0' },
-            char32_character_arg,
-            0,
-            { u'\0', u'\0' },
-            is_wchar_arg ? character_type_enum::utf32_wchar
+        basic_unicode_error{
+            ._code = basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
+._char32_character = char32_character_arg,
+._character_type = is_wchar_arg ? character_type_enum::utf32_wchar
             : character_type_enum::utf32
-        )
+        }
     );
 }
 
@@ -8429,15 +8330,12 @@ constexpr unicode_to_ascii_error
             forward_scan_unicode_error(
                 forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error,
-                basic_unicode_error(
-                    basic_unicode_error::basic_unicode_error_code::
-                        generic_error,
-                    utf8_chars_arg,
-                    character_arg,
-                    length_of_chars,
-                    {u'\0', u'\0'},
-                    character_type_enum::utf8
-                )
+                basic_unicode_error{
+                    ._u8_code_points = utf8_chars_arg,
+._char32_character = character_arg,
+._auxillery_data = length_of_chars,
+._character_type = character_type_enum::utf8
+                }
             ),
             partial_output_size_arg
         )
@@ -8462,16 +8360,13 @@ constexpr unicode_to_ascii_error
             forward_scan_unicode_error(
                 forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error,
-                basic_unicode_error(
-                    basic_unicode_error::basic_unicode_error_code::
-                        generic_error,
-                    {u8'\0', u8'\0', u8'\0', u8'\0'},
-                    character_arg,
-                    length_of_chars,
-                    utf16_chars_arg,
-                    is_wchar_arg ? character_type_enum::utf16_wchar
+                basic_unicode_error{
+    ._char32_character = character_arg,
+    ._auxillery_data = length_of_chars,
+    ._u16_code_points = utf16_chars_arg,
+    ._character_type = is_wchar_arg ? character_type_enum::utf16_wchar
                                  : character_type_enum::utf16
-                )
+                }
             ),
             partial_output_size_arg
         )
@@ -8494,16 +8389,12 @@ constexpr unicode_to_ascii_error
             forward_scan_unicode_error(
                 forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error,
-                basic_unicode_error(
-                    basic_unicode_error::basic_unicode_error_code::
-                        generic_error,
-                    {u8'\0', u8'\0', u8'\0', u8'\0'},
-                    character_arg,
-                    1,
-                    {u'\0', u'\0'},
-                    is_wchar_arg ? character_type_enum::utf32_wchar
+                basic_unicode_error{
+                    ._char32_character = character_arg,
+                    ._auxillery_data = 1,
+                    ._character_type = is_wchar_arg ? character_type_enum::utf32_wchar
                                  : character_type_enum::utf32
-                )
+                }
             ),
             partial_output_size_arg
         )
@@ -8544,14 +8435,8 @@ constexpr next_char32_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                std::numeric_limits<std::uint8_t>::max(),
-                {u'\0', u'\0'},
-                character_type_enum::ascii
-            )
+            basic_unicode_error{
+            }
         )
     );
 }
@@ -8585,14 +8470,10 @@ constexpr from_formatted_string_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                next_char32_arg,
-                0,
-                {u'\0', u'\0'},
-                character_type_arg
-            )
+            basic_unicode_error{
+                ._char32_character = next_char32_arg,
+._character_type = character_type_arg
+            }
         ),
         std::string_view(),
         {0, 0, current_pos_arg},
@@ -8632,14 +8513,9 @@ constexpr from_formatted_string_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                0,
-                {u'\0', u'\0'},
-                character_input_type_arg
-            )
+            basic_unicode_error{
+._character_type = character_input_type_arg
+            }
         ),
         std::string_view(),
         {0, 0, current_pos_arg},
@@ -8661,14 +8537,10 @@ constexpr from_formatted_string_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                next_char32_arg,
-                0,
-                {u'\0', u'\0'},
-                character_input_type_arg
-            )
+            basic_unicode_error{
+                ._char32_character = next_char32_arg,
+._character_type = character_input_type_arg
+            }
         ),
         std::string_view(),
         {0, 0, current_pos_arg},
@@ -8713,14 +8585,9 @@ constexpr from_formatted_string_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                0,
-                {u'\0', u'\0'},
-                character_input_type_arg
-            )
+            basic_unicode_error{
+._character_type = character_input_type_arg
+            }
         ),
         hex_digits_arg,
         {idx_arg, n_chars_to_read_arg, current_pos_arg},
@@ -8745,14 +8612,10 @@ constexpr from_formatted_string_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                chars_to_read_arg,
-                0,
-                {u'\0', u'\0'},
-                character_input_type_arg
-            )
+            basic_unicode_error{
+    ._char32_character = chars_to_read_arg,
+._character_type = character_input_type_arg
+            }
         ),
         hex_digits_arg,
         {idx_arg, n_chars_to_read_arg, current_pos_arg},
@@ -8777,14 +8640,10 @@ constexpr from_formatted_string_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                encoded_char_arg,
-                0,
-                {u'\0', u'\0'},
-                character_input_type_arg
-            )
+            basic_unicode_error{
+                ._char32_character = encoded_char_arg,
+._character_type = character_input_type_arg
+            }
         ),
         hex_digits_arg,
         {0, n_digits_read, current_pos_arg},
@@ -8804,14 +8663,9 @@ constexpr from_formatted_string_error
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
-            basic_unicode_error(
-                basic_unicode_error::basic_unicode_error_code::generic_error,
-                {u8'\0', u8'\0', u8'\0', u8'\0'},
-                U'\0',
-                0,
-                {u'\0', u'\0'},
-                input_type_arg
-            )
+            basic_unicode_error{
+._character_type = input_type_arg
+            }
         ),
         std::string_view(),
         {0, 0, 0},
