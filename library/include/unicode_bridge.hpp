@@ -879,15 +879,7 @@ public:
     forward_scan_unicode_error_code error_code;
     //! Internal basic_unicode_error, which holds all the data about the error.
     basic_unicode_error detail;
-    /*!
-     * @brief Constructor.
-     * @param code_arg Used to initialise _code.
-     * @param basic_unicode_error_arg Used to initialise detail
-     */
-    constexpr forward_scan_unicode_error(
-        const forward_scan_unicode_error_code code_arg,
-        const basic_unicode_error&            basic_unicode_error_arg
-    ) noexcept;
+private:
     /*!
      * @brief Given a character index and a string object, creates the error
      * message for the object.
@@ -4634,13 +4626,6 @@ constexpr std::u8string
     }
     return msg;
 }
-
-constexpr forward_scan_unicode_error::forward_scan_unicode_error(
-    const forward_scan_unicode_error_code code_arg,
-    const basic_unicode_error&            basic_unicode_error_arg
-) noexcept
-    : error_code(code_arg), detail(basic_unicode_error_arg)
-{}
 
 template <typename Arg_Type, typename String_Type>
 requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
