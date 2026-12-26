@@ -692,6 +692,44 @@ inline unicode_bridge::forward_scan_unicode_error
     );
 }
 
+inline unicode_bridge::forward_scan_unicode_error mk_invalid_continuation_byte(
+        const std::array<char8_t, 4>& u8_code_points_arg,
+        const unicode_bridge::forward_scan_unicode_error::invalid_continuation_byte_sub_error
+            sub_error_enum_arg
+    ) noexcept
+{
+    using namespace unicode_bridge;
+    return forward_scan_unicode_error(
+        forward_scan_unicode_error::forward_scan_unicode_error_code::
+            invalid_continuation_byte,
+        basic_unicode_error{
+    .u8_code_points = u8_code_points_arg,
+    .auxillery_data = std::to_underlying(sub_error_enum_arg),
+    .character_type = character_type_enum::utf8
+        }
+    );
+}
+
+inline unicode_bridge::forward_scan_unicode_error mk_overlong_encoding(
+    const std::array<char8_t, 4>& u8_code_points_arg,
+    const std::uint8_t            code_points_encountered_arg,
+    const char32_t                char32_character_arg
+) noexcept
+{
+    using namespace unicode_bridge;
+    return forward_scan_unicode_error(
+        forward_scan_unicode_error::forward_scan_unicode_error_code::
+        basic_unicode_error,
+        basic_unicode_error{
+            .error_code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
+.u8_code_points = u8_code_points_arg,
+.char32_character = char32_character_arg,
+.auxillery_data = code_points_encountered_arg,
+.character_type = character_type_enum::utf8
+        }
+    );
+}
+
 template <typename CharT>
 std::vector<std::tuple<
     std::basic_string<CharT>,
@@ -814,7 +852,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       u8'h',
@@ -826,7 +864,7 @@ std::vector<std::tuple<
              ), ""},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90}, u8"def"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 3, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 3, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       u8'd',
@@ -838,7 +876,7 @@ std::vector<std::tuple<
              ), "abc"},
             {mk_unicode<char8_t>({0xC2, 0x00}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0x00),
                       u8'\0',
@@ -850,7 +888,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xC2, 0x20}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0x20),
                       u8'\0',
@@ -862,7 +900,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xC2, 0xC0}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0xC0),
                       u8'\0',
@@ -874,7 +912,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x80, 0x20}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
@@ -886,7 +924,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x20, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -898,7 +936,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x20, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
@@ -910,7 +948,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -922,7 +960,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x20, 0x80, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -934,7 +972,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xC0, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xC0),
                       static_cast<char8_t>(0x80),
                       u8'\0',
@@ -944,7 +982,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xC1, 0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xC1),
                       static_cast<char8_t>(0xBF),
                       u8'\0',
@@ -954,7 +992,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE0, 0x80, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -964,7 +1002,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE0, 0x81, 0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x81),
                       static_cast<char8_t>(0xBF),
@@ -974,7 +1012,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xE0, 0x9F, 0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x9F),
                       static_cast<char8_t>(0xBF),
@@ -984,7 +1022,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0x80}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -994,7 +1032,7 @@ std::vector<std::tuple<
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0xBF}, u8"hello"),
              unicode_to_ascii_error_factory::invalid_unicode_character(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -2402,7 +2440,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE2, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       u8'h',
@@ -2414,7 +2452,7 @@ std::vector<std::tuple<
              ), u8""},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90}, u8"def"),
              unicode_conversion_error(
-                 3, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 3, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       u8'd',
@@ -2426,7 +2464,7 @@ std::vector<std::tuple<
              ), u8"abc"},
             {mk_unicode<char8_t>({0xC2, 0x00}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0x00),
                       u8'\0',
@@ -2438,7 +2476,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xC2, 0x20}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0x20),
                       u8'\0',
@@ -2450,7 +2488,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xC2, 0xC0}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0xC0),
                       u8'\0',
@@ -2462,7 +2500,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE2, 0x80, 0x20}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
@@ -2474,7 +2512,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE2, 0x20, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -2486,7 +2524,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x20, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
@@ -2498,7 +2536,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -2510,7 +2548,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0, 0x20, 0x80, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -2522,7 +2560,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xC0, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xC0),
                       static_cast<char8_t>(0x80),
                       u8'\0',
@@ -2532,7 +2570,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xC1, 0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xC1),
                       static_cast<char8_t>(0xBF),
                       u8'\0',
@@ -2542,7 +2580,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE0, 0x80, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -2552,7 +2590,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE0, 0x81, 0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x81),
                       static_cast<char8_t>(0xBF),
@@ -2562,7 +2600,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xE0, 0x9F, 0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x9F),
                       static_cast<char8_t>(0xBF),
@@ -2572,7 +2610,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0x80}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -2582,7 +2620,7 @@ std::vector<std::tuple<
              ), u8""},
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0xBF}, u8"hello"),
              unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::overlong_encoding(
+                 0, mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -3713,7 +3751,7 @@ std::vector<std::tuple<
             // invalid continuation byte at offset 0
             {mk_unicode<char8_t>({0xC2, 0x20}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x00),
@@ -3725,7 +3763,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xE2, 0x21, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x21),
                       static_cast<char8_t>(0x80),
@@ -3737,7 +3775,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xE2, 0x80, 0x20}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
@@ -3749,7 +3787,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF0, 0x20, 0x80, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -3761,7 +3799,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x20, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
@@ -3773,7 +3811,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -3786,7 +3824,7 @@ std::vector<std::tuple<
             // invalid continuation byte mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC2, 0x20}),
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x00),
@@ -3798,7 +3836,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE2, 0x80, 0x20}),
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
@@ -3810,7 +3848,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}),
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -3823,7 +3861,7 @@ std::vector<std::tuple<
             // overlong at offset 0
             {mk_unicode<char8_t>({0xC0, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::overlong_encoding(
+                 mk_overlong_encoding(
                      {static_cast<char8_t>(0xC0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x00),
@@ -3833,7 +3871,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xC1, 0xBF}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::overlong_encoding(
+                 mk_overlong_encoding(
                      {static_cast<char8_t>(0xC1),
                       static_cast<char8_t>(0xBF),
                       static_cast<char8_t>(0x00),
@@ -3843,7 +3881,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xE0, 0x9F, 0xBF}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::overlong_encoding(
+                 mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x9F),
                       static_cast<char8_t>(0xBF),
@@ -3853,7 +3891,7 @@ std::vector<std::tuple<
              )},
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0x80}),
              0, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::overlong_encoding(
+                 mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -3865,7 +3903,7 @@ std::vector<std::tuple<
             // overlong mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC0, 0x80}),
              1, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::overlong_encoding(
+                 mk_overlong_encoding(
                      {static_cast<char8_t>(0xC0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x00),
@@ -3875,7 +3913,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE0, 0x9F, 0xBF}),
              2, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::overlong_encoding(
+                 mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x9F),
                       static_cast<char8_t>(0xBF),
@@ -3885,7 +3923,7 @@ std::vector<std::tuple<
              )},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0x80}),
              3, next_char32_error_factory::mk_forward_error(
-                 forward_scan_unicode_error_factory::overlong_encoding(
+                 mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -7779,7 +7817,7 @@ std::vector<std::tuple<
             // For above case: 10-12 is 3 bytes. the 1 byte after that is
             // the 1st element, then 7 chars after.
             {unicode_conversion_error(
-                 20, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 20, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xC2),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x00),
@@ -7805,7 +7843,7 @@ std::vector<std::tuple<
              u8"scalar "
              u8"value, and the function was terminated.", u8"éééééééééééééééééééééééééé"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -7833,7 +7871,7 @@ std::vector<std::tuple<
              u8"hello"
              )},
             {unicode_conversion_error(
-                 0, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 0, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
@@ -7861,7 +7899,7 @@ std::vector<std::tuple<
                      {0xE2, 0x80, 0x20, 0xE2, 0x80, 0x20, 0xE2, 0x80, 0x20}
                  )},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xE2),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),
@@ -7889,7 +7927,7 @@ std::vector<std::tuple<
                  {0xC3, 0x20, 0xC3, 0x20}, u8"superb owls hello"
              )},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -7915,7 +7953,7 @@ std::vector<std::tuple<
              u8"valid Unicode scalar value, and the function was "
              u8"terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
@@ -7940,7 +7978,7 @@ std::vector<std::tuple<
              u8"valid Unicode scalar value, and the function was "
              u8"terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
@@ -7965,7 +8003,7 @@ std::vector<std::tuple<
              u8"was "
              u8"terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),
@@ -7990,7 +8028,7 @@ std::vector<std::tuple<
              u8"valid "
              u8"Unicode scalar value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
@@ -8014,7 +8052,7 @@ std::vector<std::tuple<
              u8"valid "
              u8"Unicode scalar value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
@@ -8039,7 +8077,7 @@ std::vector<std::tuple<
              u8"valid "
              u8"Unicode scalar value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 10, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),
@@ -8064,7 +8102,7 @@ std::vector<std::tuple<
              u8"scalar "
              u8"value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::overlong_encoding(
+                 10, mk_overlong_encoding(
                      {static_cast<char8_t>(0xC0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x00),
@@ -8090,7 +8128,7 @@ std::vector<std::tuple<
              u8"was "
              u8"terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::overlong_encoding(
+                 10, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -8113,7 +8151,7 @@ std::vector<std::tuple<
              u8"sequence does not represent a valid Unicode scalar "
              u8"value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::overlong_encoding(
+                 10, mk_overlong_encoding(
                      {static_cast<char8_t>(0xE0),
                       static_cast<char8_t>(0x9F),
                       static_cast<char8_t>(0xBF),
@@ -8136,7 +8174,7 @@ std::vector<std::tuple<
              u8"the sequence does not represent a valid Unicode scalar "
              u8"value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::overlong_encoding(
+                 10, mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -8160,7 +8198,7 @@ std::vector<std::tuple<
              u8"the sequence does not represent a valid Unicode scalar "
              u8"value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::overlong_encoding(
+                 10, mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80),
@@ -8184,7 +8222,7 @@ std::vector<std::tuple<
              u8"the sequence does not represent a valid Unicode scalar "
              u8"value, and the function was terminated.", u8"<string>"},
             {unicode_conversion_error(
-                 10, forward_scan_unicode_error_factory::overlong_encoding(
+                 10, mk_overlong_encoding(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0xBF),
@@ -8579,7 +8617,7 @@ std::vector<std::tuple<
     vector<tuple<unicode_to_ascii_error, u8string, optional<u8string>>>
         u8_input_output_pairs = {
             {unicode_to_ascii_error_factory::invalid_unicode_character(
-                 15, forward_scan_unicode_error_factory::invalid_continuation_byte(
+                 15, mk_invalid_continuation_byte(
                      {static_cast<char8_t>(0xF0),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),

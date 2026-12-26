@@ -3366,19 +3366,12 @@ constexpr bool dependent_false = false; // workaround before CWG2518/P2593R1
 struct forward_scan_unicode_error_factory
 {
 
-    static constexpr forward_scan_unicode_error
+    /*static constexpr forward_scan_unicode_error
         invalid_continuation_byte(
             const std::array<char8_t, 4>& u8_code_points_arg,
             const forward_scan_unicode_error::
                 invalid_continuation_byte_sub_error sub_error_enum_arg
-        ) noexcept;
-
-    static constexpr forward_scan_unicode_error
-        overlong_encoding(
-            const std::array<char8_t, 4>& u8_code_points_arg,
-            const std::uint8_t            code_points_encountered_arg,
-            const char32_t                char32_character_arg
-        ) noexcept;
+        ) noexcept;*/
 
     static constexpr forward_scan_unicode_error
         invalid_utf32_code_point_after_utf8_conversion(
@@ -8021,80 +8014,6 @@ constexpr std::basic_string_view<To>
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
-
-
-/*constexpr forward_scan_unicode_error
-    forward_scan_unicode_error_factory::invalid_leading_byte(
-        const char8_t code_points_arg
-    ) noexcept
-{
-    return forward_scan_unicode_error(
-        forward_scan_unicode_error::forward_scan_unicode_error_code::
-            invalid_leading_byte,
-        basic_unicode_error{
-            .error_code = basic_unicode_error::basic_unicode_error_code::generic_error,
-            .u8_code_points = { code_points_arg },
-            .character_type = character_type_enum::utf8
-        }
-    );
-}*/
-
-/*constexpr forward_scan_unicode_error
-    forward_scan_unicode_error_factory::truncated_sequence(
-        const std::array<char8_t, 4>& code_points_arg,
-        const forward_scan_unicode_error::truncated_sequence_sub_error
-            truncated_sequence_error_enum_arg
-    ) noexcept
-{
-    return forward_scan_unicode_error(
-        forward_scan_unicode_error::forward_scan_unicode_error_code::
-            truncated_sequence,
-        basic_unicode_error{
-            .u8_code_points = code_points_arg,
-            .auxillery_data = std::to_underlying(truncated_sequence_error_enum_arg),
-            .character_type = character_type_enum::utf8
-        }
-    );
-}*/
-
-constexpr forward_scan_unicode_error
-    forward_scan_unicode_error_factory::invalid_continuation_byte(
-        const std::array<char8_t, 4>& u8_code_points_arg,
-        const forward_scan_unicode_error::invalid_continuation_byte_sub_error
-            sub_error_enum_arg
-    ) noexcept
-{
-    return forward_scan_unicode_error(
-        forward_scan_unicode_error::forward_scan_unicode_error_code::
-            invalid_continuation_byte,
-        basic_unicode_error{
-    .u8_code_points = u8_code_points_arg,
-    .auxillery_data = std::to_underlying(sub_error_enum_arg),
-    .character_type = character_type_enum::utf8
-        }
-    );
-}
-
-constexpr forward_scan_unicode_error
-    forward_scan_unicode_error_factory::overlong_encoding(
-        const std::array<char8_t, 4>& u8_code_points_arg,
-        const std::uint8_t            code_points_encountered_arg,
-        const char32_t                char32_character_arg
-    ) noexcept
-{
-    return forward_scan_unicode_error(
-        forward_scan_unicode_error::forward_scan_unicode_error_code::
-            basic_unicode_error,
-        basic_unicode_error{
-            .error_code = basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-.u8_code_points = u8_code_points_arg,
-.char32_character = char32_character_arg,
-.auxillery_data = code_points_encountered_arg,
-.character_type = character_type_enum::utf8
-        }
-    );
-}
-
 constexpr forward_scan_unicode_error
     forward_scan_unicode_error_factory::
         invalid_utf32_code_point_after_utf8_conversion(
@@ -9578,14 +9497,18 @@ constexpr std::conditional_t<
                             }
                             break;
                         }
-                        return unexpected(forward_scan_unicode_error_factory::
-                            invalid_continuation_byte(
-                                u8_units_to_arr(
+                        return unexpected(forward_scan_unicode_error(
+                            forward_scan_unicode_error::forward_scan_unicode_error_code::
+                            invalid_continuation_byte,
+                            basic_unicode_error{
+                        .u8_code_points = u8_units_to_arr(
                                     iterator_arg,
                                     code_point_size
                                 ),
-                                sub_error
-                            ));
+                        .auxillery_data = std::to_underlying(sub_error),
+                        .character_type = character_type_enum::utf8
+                            }
+                        ));
                     }
                     else
                     {
