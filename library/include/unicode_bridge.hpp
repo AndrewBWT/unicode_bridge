@@ -474,7 +474,6 @@ struct unicode_to_ascii_error;
 struct next_char32_error;
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 // ---- Internal namespace forward declarations ----
-struct basic_unicode_error_factory;
 struct forward_scan_unicode_error_factory;
 struct unicode_to_ascii_error_factory;
 struct prev_char32_error_factory;
@@ -592,8 +591,6 @@ struct basic_unicode_error
 {
 public:
     // ---- Friend types ----
-    friend struct UNICODE_BRIDGE_NAMESPACE_INTERNAL::
-        basic_unicode_error_factory;
     friend struct UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         unicode_to_ascii_error_factory;
     friend struct UNICODE_BRIDGE_NAMESPACE_INTERNAL::
@@ -935,7 +932,7 @@ public:
         size_4_invalid_indexes_2_3,
         size_4_invalid_indexes_1_2_3,
     };
-private:
+public:
     //! Internal enum which represents the type of error.
     forward_scan_unicode_error_code _code;
     //! Internal basic_unicode_error, which holds all the data about the error.
@@ -1495,7 +1492,7 @@ public:
          */
         unexpected_high_surrogate
     };
-private:
+public:
     //! Encodes all the error data.
     basic_unicode_error _basic_unicode_error;
     //! Encodes the error itself.
@@ -3444,58 +3441,6 @@ template <typename>
 constexpr bool dependent_false = false; // workaround before CWG2518/P2593R1
 
 // ---- Internal error factory definitions
-/*!
- * @brief Type used to create basic_unicode_error errors. Used instead of
- * having basic_unicode_error have a public constructor, as it is easy to
- * make mistakes initailising variables.
- */
-struct basic_unicode_error_factory
-{
-public:
-    /*!
-     * @brief Constructor representing a UTF-8 overlong encoding.
-     * @param u8_code_points_arg The UTF-8 characters in question.
-     * @param code_points_encountered_arg The number of pertinant UTF-8
-     * characters in u8_code_points_arg.
-     * @param char32_character_arg The Unicode character the characters in
-     * u8_code_points_arg represents.
-     * @return basic_unicode_error representation of the error.
-     */
-  //  static constexpr basic_unicode_error
-   //     overlong_encoding(
-   //         const std::array<char8_t, 4>& u8_code_points_arg,
-    //        const std::uint8_t            code_points_encountered_arg,
-    //        const char32_t                char32_character_arg
-    //    ) noexcept;
-    /*!
-     * @brief Constructor representing a set of UTF-8 bytes converted to a
-     * Unicode scalar value that is invalid..
-     * @param u8_code_points_arg The UTF-8 characters in question.
-     * @param code_points_encountered_arg The number of pertinant UTF-8
-     * characters in u8_code_points_arg.
-     * @param char32_character_arg The Unicode character the characters in
-     * u8_code_points_arg represents.
-     * @return basic_unicode_error representation of the error.
-     */
-    static constexpr basic_unicode_error
-        invalid_utf32_code_point_after_utf8_conversion(
-            const std::array<char8_t, 4>& u8_code_points_arg,
-            const std::uint8_t            code_points_encountered_arg,
-            const char32_t                char32_character_arg
-        ) noexcept;
-    /*!
-     * @brief Constructor representing a UTF-32 code point that is invalid.
-     * @param char32_character_arg The Unicode character in question.
-     * @param is_wchar_arg Whether the original encoding was a wchar_t or
-     * not.
-     * @return basic_unicode_error representation of the error.
-     */
-    static constexpr basic_unicode_error
-        invalid_utf32_code_point(
-            const char32_t char32_character_arg,
-            const bool     is_wchar_arg
-        ) noexcept;
-};
 
 struct forward_scan_unicode_error_factory
 {
@@ -3702,12 +3647,14 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
-            basic_unicode_error_factory::
-                invalid_utf32_code_point_after_utf8_conversion(
-                    u8_code_points_arg,
-                    code_points_encountered_arg,
-                    char32_character_arg
-                )
+            basic_unicode_error(
+                basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
+                u8_code_points_arg,
+                char32_character_arg,
+                static_cast<uint8_t>(code_points_encountered_arg),
+                { u'\0',u'\0' },
+                character_type_enum::utf8
+            )
         );
     }
 
@@ -3881,8 +3828,14 @@ struct prev_char32_error_factory
     {
         return prev_char32_error(
             prev_char32_error::prev_char32_error_code::base_unicode_error,
-            basic_unicode_error_factory::invalid_utf32_code_point(
-                char32_character_arg, is_wchar_arg
+            basic_unicode_error(
+                basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
+                { u8'\0', u8'\0', u8'\0', u8'\0' },
+                char32_character_arg,
+                0,
+                { u'\0', u'\0' },
+                is_wchar_arg ? character_type_enum::utf32_wchar
+                : character_type_enum::utf32
             )
         );
     }
@@ -4368,12 +4321,10 @@ constexpr void
 template <
     bool Return_Reason,
     typename Original_Value_Type,
-    typename Error_Factory,
-    typename Error_Type,
     typename T>
 constexpr std::conditional_t<
     Return_Reason,
-    std::expected<std::pair<char32_t, std::size_t>, Error_Type>,
+    std::expected<std::pair<char32_t, std::size_t>, basic_unicode_error>,
     std::optional<std::pair<char32_t, std::size_t>>>
     check_decoded_utf8_codepoint(
         const T           sequence_begin_arg,
@@ -4390,10 +4341,13 @@ constexpr std::conditional_t<
     {
         if constexpr (Return_Reason)
         {
-            return unexpected(Error_Factory::overlong_encoding(
+            return unexpected(basic_unicode_error(
+                basic_unicode_error::basic_unicode_error_code::overlong_encoding,
                 u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
+                code_point_arg,
                 static_cast<uint8_t>(sequence_length_arg),
-                code_point_arg
+                {u'\0',u'\0'},
+                character_type_enum::utf8
             ));
         }
         else
@@ -4405,13 +4359,14 @@ constexpr std::conditional_t<
     {
         if constexpr (Return_Reason)
         {
-            return unexpected(
-                Error_Factory::invalid_utf32_code_point_after_utf8_conversion(
-                    u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
-                    static_cast<uint8_t>(sequence_length_arg),
-                    code_point_arg
-                )
-            );
+            return unexpected(basic_unicode_error(
+                basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
+                u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
+                code_point_arg,
+                static_cast<uint8_t>(sequence_length_arg),
+                { u'\0',u'\0' },
+                character_type_enum::utf8
+            ));
         }
         else
         {
@@ -8265,57 +8220,7 @@ constexpr std::basic_string_view<To>
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
-/*constexpr basic_unicode_error
-    basic_unicode_error_factory::overlong_encoding(
-        const std::array<char8_t, 4>& u8_code_points_arg,
-        const std::uint8_t            code_points_encountered_arg,
-        const char32_t                char32_character_arg
-    ) noexcept
-{
-    return basic_unicode_error(
-        basic_unicode_error::basic_unicode_error_code::overlong_encoding,
-        u8_code_points_arg,
-        char32_character_arg,
-        code_points_encountered_arg,
-        {u'\0', u'\0'},
-        character_type_enum::utf8
-    );
-}*/
 
-constexpr basic_unicode_error
-    basic_unicode_error_factory::invalid_utf32_code_point_after_utf8_conversion(
-        const std::array<char8_t, 4>& u8_code_points_arg,
-        const std::uint8_t            code_points_encountered_arg,
-        const char32_t                char32_character_arg
-    ) noexcept
-{
-    return basic_unicode_error(
-        basic_unicode_error::basic_unicode_error_code::
-            invalid_utf32_code_point_after_utf8_conversion,
-        u8_code_points_arg,
-        char32_character_arg,
-        code_points_encountered_arg,
-        {u'\0', u'\0'},
-        character_type_enum::utf8
-    );
-}
-
-constexpr basic_unicode_error
-    basic_unicode_error_factory::invalid_utf32_code_point(
-        const char32_t char32_character_arg,
-        const bool     is_wchar_arg
-    ) noexcept
-{
-    return basic_unicode_error(
-        basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
-        {u8'\0', u8'\0', u8'\0', u8'\0'},
-        char32_character_arg,
-        0,
-        {u'\0', u'\0'},
-        is_wchar_arg ? character_type_enum::utf32_wchar
-                     : character_type_enum::utf32
-    );
-}
 
 constexpr forward_scan_unicode_error
     forward_scan_unicode_error_factory::invalid_leading_byte(
@@ -8410,12 +8315,14 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
-        basic_unicode_error_factory::
-            invalid_utf32_code_point_after_utf8_conversion(
-                u8_code_points_arg,
-                code_points_encountered_arg,
-                char32_character_arg
-            )
+        basic_unicode_error(
+            basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point_after_utf8_conversion,
+            u8_code_points_arg,
+            char32_character_arg,
+            static_cast<uint8_t>(code_points_encountered_arg),
+            { u'\0',u'\0' },
+            character_type_enum::utf8
+        )
     );
 }
 
@@ -8493,8 +8400,14 @@ constexpr forward_scan_unicode_error
     return forward_scan_unicode_error(
         forward_scan_unicode_error::forward_scan_unicode_error_code::
             basic_unicode_error,
-        basic_unicode_error_factory::invalid_utf32_code_point(
-            char32_character_arg, is_wchar_arg
+        basic_unicode_error(
+            basic_unicode_error::basic_unicode_error_code::invalid_utf32_code_point,
+            { u8'\0', u8'\0', u8'\0', u8'\0' },
+            char32_character_arg,
+            0,
+            { u'\0', u'\0' },
+            is_wchar_arg ? character_type_enum::utf32_wchar
+            : character_type_enum::utf32
         )
     );
 }
@@ -9351,11 +9264,26 @@ constexpr std::conditional_t<
                             code_point, static_cast<char8_t>(*local)
                         );
                     }
-                    return check_decoded_utf8_codepoint<
+                    auto result = check_decoded_utf8_codepoint<
                         Return_Reason,
-                        Original_Value_Type,
-                        prev_char32_error_factory,
-                        prev_char32_error>(scan, sequence_length, code_point);
+                        Original_Value_Type>(
+                            scan, sequence_length, code_point
+                        );
+                    if constexpr (Return_Reason)
+                    {
+
+
+                        return result.transform_error([](const basic_unicode_error& e) {
+                            return prev_char32_error(
+                                prev_char32_error::prev_char32_error_code::base_unicode_error,
+                                e
+                            );
+                            });
+                    }
+                    else
+                    {
+                        return result;
+                    }
                 }
                 else
                 {
@@ -9806,7 +9734,7 @@ constexpr std::conditional_t<
                 if constexpr (Return_Reason)
                 {
                     return unexpected(forward_scan_unicode_error_factory::
-                                          invalid_leading_byte(byte_1));
+                        invalid_leading_byte(byte_1));
                 }
                 else
                 {
@@ -9822,13 +9750,13 @@ constexpr std::conditional_t<
             {
                 if constexpr (Return_Reason)
                 {
-                    static constexpr uint8_t sub_error_offsets[] = {0, 1, 3};
+                    static constexpr uint8_t sub_error_offsets[] = { 0, 1, 3 };
                     const auto               sub_error
                         = static_cast<forward_scan_unicode_error::
-                                          truncated_sequence_sub_error>(
+                        truncated_sequence_sub_error>(
                             sub_error_offsets[code_point_size - 2]
                             + (code_units_processed_remaining - 1)
-                        );
+                            );
                     return unexpected(
                         forward_scan_unicode_error_factory::truncated_sequence(
                             u8_units_to_arr(
@@ -9843,10 +9771,10 @@ constexpr std::conditional_t<
                     return nullopt;
                 }
             }
-            for (size_t idx{0}; idx < code_point_size - 1; ++idx)
+            for (size_t idx{ 0 }; idx < code_point_size - 1; ++idx)
             {
                 ++local_iterator;
-                const auto byte_n{*local_iterator};
+                const auto byte_n{ *local_iterator };
                 if (not is_utf8_continuation_byte(byte_n))
                 {
                     if constexpr (Return_Reason)
@@ -9863,12 +9791,12 @@ constexpr std::conditional_t<
                             break;
                         case 3:
                             sub_error = (idx == 0)
-                                            ? (not is_utf8_continuation_byte(
-                                                   *(local_iterator + 1)
-                                               )
-                                                   ? size_3_invalid_indexes_1_2
-                                                   : size_3_invalid_indexes_1)
-                                            : size_3_invalid_indexes_2;
+                                ? (not is_utf8_continuation_byte(
+                                    *(local_iterator + 1)
+                                )
+                                    ? size_3_invalid_indexes_1_2
+                                    : size_3_invalid_indexes_1)
+                                : size_3_invalid_indexes_2;
                             break;
                         case 4:
                             switch (idx)
@@ -9903,10 +9831,10 @@ constexpr std::conditional_t<
                             break;
                             case 1:
                                 sub_error = not is_utf8_continuation_byte(
-                                                *(local_iterator + 1)
-                                            )
-                                                ? size_4_invalid_indexes_2_3
-                                                : size_4_invalid_indexes_2;
+                                    *(local_iterator + 1)
+                                )
+                                    ? size_4_invalid_indexes_2_3
+                                    : size_4_invalid_indexes_2;
                                 break;
                             default:
                                 sub_error = size_4_invalid_indexes_3;
@@ -9914,13 +9842,13 @@ constexpr std::conditional_t<
                             break;
                         }
                         return unexpected(forward_scan_unicode_error_factory::
-                                              invalid_continuation_byte(
-                                                  u8_units_to_arr(
-                                                      iterator_arg,
-                                                      code_point_size
-                                                  ),
-                                                  sub_error
-                                              ));
+                            invalid_continuation_byte(
+                                u8_units_to_arr(
+                                    iterator_arg,
+                                    code_point_size
+                                ),
+                                sub_error
+                            ));
                     }
                     else
                     {
@@ -9929,13 +9857,26 @@ constexpr std::conditional_t<
                 }
                 accumulate_continuation_byte(code_point, byte_n);
             }
-            return check_decoded_utf8_codepoint<
+            auto result = check_decoded_utf8_codepoint<
                 Return_Reason,
-                Original_Value_Type,
-                forward_scan_unicode_error_factory,
-                forward_scan_unicode_error>(
-                iterator_arg, code_point_size, code_point
-            );
+                Original_Value_Type>(
+                    iterator_arg, code_point_size, code_point
+                );
+            if constexpr (Return_Reason)
+            {
+
+            
+            return result.transform_error([](const basic_unicode_error& e) {
+                return forward_scan_unicode_error(
+                    forward_scan_unicode_error::forward_scan_unicode_error_code::basic_unicode_error,
+                    e
+                );
+                });
+                }
+            else
+            {
+                return result;
+            }
         }
         else
         {
