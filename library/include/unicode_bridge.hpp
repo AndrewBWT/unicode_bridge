@@ -876,13 +876,13 @@ public:
     };
 public:
     //! Internal enum which represents the type of error.
-    forward_scan_unicode_error_code _code;
+    forward_scan_unicode_error_code error_code;
     //! Internal basic_unicode_error, which holds all the data about the error.
-    basic_unicode_error _basic_unicode_error;
+    basic_unicode_error detail;
     /*!
      * @brief Constructor.
      * @param code_arg Used to initialise _code.
-     * @param basic_unicode_error_arg Used to initialise _basic_unicode_error
+     * @param basic_unicode_error_arg Used to initialise detail
      */
     constexpr forward_scan_unicode_error(
         const forward_scan_unicode_error_code code_arg,
@@ -917,19 +917,6 @@ public:
             const std::size_t  character_index_arg,
             const String_Type& string_arg
         ) const noexcept;
-public:
-    /*!
-     * @brief Gets the object's forward_scan_unicode_error_code variable.
-     * @return The object's forward_scan_unicode_error_code variable.
-     */
-    constexpr forward_scan_unicode_error_code
-        code() const noexcept;
-    /*!
-     * @brief Gets a reference to the object's basic_unicode_error variable.
-     * @return A reference to the object's basic_unicode_error variable.
-     */
-    constexpr const basic_unicode_error&
-        error() const noexcept;
 };
 
 /*!
@@ -1173,7 +1160,7 @@ public:
     };
 private:
     //! Local enum representing the error.
-    unicode_to_ascii_error_code _code;
+    unicode_to_ascii_error_code error_code;
     //! Local variable containing all the error data.
     unicode_conversion_error _error;
     /*!
@@ -1291,7 +1278,7 @@ public:
     };
 private:
     //! Local enum representing the type of error.
-    next_char32_error_code _code;
+    next_char32_error_code error_code;
     //! Local variable encoding certain types of error.
     forward_scan_unicode_error _error;
     /*!
@@ -1436,13 +1423,13 @@ public:
     };
 public:
     //! Encodes all the error data.
-    basic_unicode_error _basic_unicode_error;
+    basic_unicode_error detail;
     //! Encodes the error itself.
-    prev_char32_error_code _code;
+    prev_char32_error_code error_code;
     /*!
      * @brief Constructor
      * @param code_arg Value to set _code to
-     * @param basic_unicode_error_arg Value to set _basic_unicode_error to.
+     * @param basic_unicode_error_arg Value to set detail to.
      */
     constexpr prev_char32_error(
         const prev_char32_error_code code_arg,
@@ -1517,7 +1504,7 @@ public:
      * @brief Enum representing the different errors in
      * from_formatted_string_error.
      */
-    enum class error_code
+    enum class error_code_enum
     {
         //! An invalid Unicode character was found.
         invalid_unicode_char,
@@ -1551,7 +1538,7 @@ public:
     };
 private:
     //! The enum representing the error.
-    error_code _code;
+    error_code_enum error_code;
     //! A structure representing the error's values.
     forward_scan_unicode_error _forward_scan_error;
     //! The numeric values associated with the error.
@@ -1572,7 +1559,7 @@ private:
      * @param character_output_type_arg The output type.
      */
     constexpr from_formatted_string_error(
-        error_code                        code_arg,
+        error_code_enum                   code_arg,
         const forward_scan_unicode_error& forward_scan_error_arg,
         const std::string_view            string_arg,
         const std::array<std::size_t, 3>  numeric_values_arg,
@@ -1601,7 +1588,7 @@ public:
      * @brief Returns the object's error code.
      * @return The object's error_code.
      */
-    constexpr error_code
+    constexpr error_code_enum
         code() const noexcept;
     /*!
      * @brief Returns a cref of the object's forward_scan_unicode_error.
@@ -4652,7 +4639,7 @@ constexpr forward_scan_unicode_error::forward_scan_unicode_error(
     const forward_scan_unicode_error_code code_arg,
     const basic_unicode_error&            basic_unicode_error_arg
 ) noexcept
-    : _code(code_arg), _basic_unicode_error(basic_unicode_error_arg)
+    : error_code(code_arg), detail(basic_unicode_error_arg)
 {}
 
 template <typename Arg_Type, typename String_Type>
@@ -4676,7 +4663,7 @@ constexpr std::u8string
             character_index_arg,
             chars_as_hex,
             n_code_units,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_arg
         ));
     };
@@ -4687,12 +4674,12 @@ constexpr std::u8string
             character_index_arg,
             chars_as_hex,
             n_code_units,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_arg
         ));
     };
-    auto u8_code_points{_basic_unicode_error.u8_code_points};
-    switch (_code)
+    auto u8_code_points{ detail.u8_code_points};
+    switch (error_code)
     {
     case invalid_leading_byte:
     {
@@ -4767,7 +4754,7 @@ constexpr std::u8string
                  u8"the sequence is incomplete, it "}, // case 5
         };
         const auto& [expected_code_points, code_points_encountered, error_str]
-            = truncated_sequence_byte_table[_basic_unicode_error.auxillery_data
+            = truncated_sequence_byte_table[detail.auxillery_data
             ];
         utf8_begin_str(
             chars_to_hex(u8_code_points, code_points_encountered),
@@ -4889,7 +4876,7 @@ constexpr std::u8string
         };
 
         const auto& [expected_code_point_size, invalid_code_point_indexes, numb_invalid_code_points, str_1, str_2, str_3]
-            = continuation_byte_error_table[_basic_unicode_error.auxillery_data
+            = continuation_byte_error_table[detail.auxillery_data
             ];
         u8string invalid_code_points;
         for (size_t idx{0}; idx < numb_invalid_code_points; ++idx)
@@ -4923,7 +4910,7 @@ constexpr std::u8string
     case high_surrogate_then_end_of_stream:
     {
         utf16_begin_str(
-            chars_to_hex(_basic_unicode_error.u16_code_points, 1), 1
+            chars_to_hex(detail.u16_code_points, 1), 1
         );
         msg.append(
             u8" is a high surrogate, indicating the start of a surrogate "
@@ -4938,14 +4925,14 @@ constexpr std::u8string
     case high_surrogate_not_followed_by_low_surrogate:
     {
         utf16_begin_str(
-            chars_to_hex(_basic_unicode_error.u16_code_points, 2), 2
+            chars_to_hex(detail.u16_code_points, 2), 2
         );
         msg.append(
             u8" form the start of a surrogate pair. The first code unit ("
         );
         msg.append(
             make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
-                _basic_unicode_error.u16_code_points[0]
+                detail.u16_code_points[0]
             )
         );
         msg.append(u8") is a high surrogate, which must be followed by a low "
@@ -4953,7 +4940,7 @@ constexpr std::u8string
                    u8"However, the second code unit (");
         msg.append(
             make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
-                _basic_unicode_error.u16_code_points[1]
+                detail.u16_code_points[1]
             )
         );
         msg.append(u8") falls outside this range, and therefore the two code "
@@ -4964,7 +4951,7 @@ constexpr std::u8string
     case unexpected_low_surrogate:
     {
         utf16_begin_str(
-            chars_to_hex(_basic_unicode_error.u16_code_points, 1), 1
+            chars_to_hex(detail.u16_code_points, 1), 1
         );
         msg.append(
             u8" is a low surrogate. Low surrogates must always be preceded "
@@ -4977,7 +4964,7 @@ constexpr std::u8string
     }
     break;
     case basic_unicode_error:
-        msg.append(_basic_unicode_error.internal_message<Arg_Type>(
+        msg.append(detail.internal_message<Arg_Type>(
             character_index_arg, string_arg
         ));
         break;
@@ -4986,18 +4973,6 @@ constexpr std::u8string
         break;
     }
     return msg;
-}
-
-constexpr forward_scan_unicode_error::forward_scan_unicode_error_code
-    forward_scan_unicode_error::code() const noexcept
-{
-    return _code;
-}
-
-constexpr const basic_unicode_error&
-    forward_scan_unicode_error::error() const noexcept
-{
-    return _basic_unicode_error;
 }
 
 template <typename Arg_Type, typename String_Type>
@@ -5079,14 +5054,14 @@ constexpr std::u8string
 }
 
 constexpr from_formatted_string_error::from_formatted_string_error(
-    error_code                        code_arg,
+    from_formatted_string_error::error_code_enum                        code_arg,
     const forward_scan_unicode_error& forward_scan_error_arg,
     const std::string_view            string_arg,
     const std::array<std::size_t, 3>  numeric_values_arg,
     const char32_t                    char32_arg,
     const character_type_enum         character_output_type_arg
 ) noexcept
-    : _code(code_arg)
+    : error_code(code_arg)
     , _forward_scan_error(forward_scan_error_arg)
     , _numeric_values(numeric_values_arg)
     , _string(string_arg)
@@ -5147,7 +5122,7 @@ constexpr std::u8string
 {
     using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    using enum error_code;
+    using enum error_code_enum;
     auto recognised_escape_sequences_sentence = [](const bool ascii_output_arg)
     {
         std::u8string msg
@@ -5183,7 +5158,7 @@ constexpr std::u8string
         }
         return make_pair(escape_it->first, sequence);
     };
-    switch (_code)
+    switch (error_code)
     {
     case unrecognised_escape_char:
     {
@@ -5509,10 +5484,10 @@ constexpr std::u8string
     return u8"";
 }
 
-constexpr from_formatted_string_error::error_code
+constexpr from_formatted_string_error::error_code_enum
     from_formatted_string_error::code() const noexcept
 {
-    return _code;
+    return error_code;
 }
 
 constexpr const forward_scan_unicode_error&
@@ -5542,7 +5517,7 @@ constexpr char32_t
 constexpr character_type_enum
     from_formatted_string_error::inputcharacter_type() const noexcept
 {
-    return _forward_scan_error._basic_unicode_error.character_type;
+    return _forward_scan_error.detail.character_type;
 }
 
 template <typename ItteratorType>
@@ -5833,7 +5808,7 @@ constexpr unicode_to_ascii_error::unicode_to_ascii_error(
     const unicode_to_ascii_error_code code_arg,
     const unicode_conversion_error&   error_arg
 ) noexcept
-    : _code(code_arg), _error(error_arg)
+    : error_code(code_arg), _error(error_arg)
 {}
 
 template <typename String_Type>
@@ -5849,7 +5824,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     u8string msg;
     auto&    basic_error_data{
-        _error._forward_scan_unicode_error._basic_unicode_error
+        _error._forward_scan_unicode_error.detail
     };
     auto has_special_encoding
         = special_char_as_string<char32_t>(basic_error_data.char32_character);
@@ -5884,7 +5859,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(u8" falls outside this range, it cannot be represented as "
                    "ASCII, and the function was terminated.");
     };
-    switch (_code)
+    switch (error_code)
     {
     case non_ascii_character_found_from_utf8:
         msg.append(generic_begin_str<string_arg>(
@@ -5935,7 +5910,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
 constexpr unicode_to_ascii_error::unicode_to_ascii_error_code
     unicode_to_ascii_error::get_enum() const noexcept
 {
-    return _code;
+    return error_code;
 }
 
 constexpr const unicode_conversion_error&
@@ -5979,7 +5954,7 @@ constexpr next_char32_error::next_char32_error(
     const next_char32_error_code      code_arg,
     const forward_scan_unicode_error& error_arg
 ) noexcept
-    : _code(code_arg), _error(error_arg)
+    : error_code(code_arg), _error(error_arg)
 {}
 
 template <typename Arg_Type, typename String_Type>
@@ -5994,7 +5969,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using enum next_char32_error_code;
     u8string msg;
-    switch (_code)
+    switch (error_code)
     {
     case unicode_error:
         msg.append(_error.message<Arg_Type>(0, str_arg));
@@ -6014,7 +5989,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
 constexpr next_char32_error::next_char32_error_code
     next_char32_error::get_enum() const noexcept
 {
-    return _code;
+    return error_code;
 }
 
 constexpr const forward_scan_unicode_error&
@@ -6049,7 +6024,7 @@ constexpr prev_char32_error::prev_char32_error(
     const prev_char32_error_code code_arg,
     const basic_unicode_error&   basic_unicode_error_arg
 ) noexcept
-    : _basic_unicode_error(basic_unicode_error_arg), _code(code_arg)
+    : detail(basic_unicode_error_arg), error_code(code_arg)
 {}
 
 template <typename String_Type>
@@ -6064,11 +6039,11 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using enum prev_char32_error_code;
     u8string msg;
-    switch (_code)
+    switch (error_code)
     {
     case base_unicode_error:
     {
-        msg.append(_basic_unicode_error.internal_message<backward_iterator_arg>(
+        msg.append(detail.internal_message<backward_iterator_arg>(
             0, string_type_arg
         ));
         break;
@@ -6076,9 +6051,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     case no_valid_leading_byte_found:
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u8_code_points, 4),
+            chars_to_hex(detail.u8_code_points, 4),
             4,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6100,19 +6075,19 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         break;
     case leading_byte_sequence_length_mismatch:
     {
-        const size_t  n_continuation_found{_basic_unicode_error.auxillery_data
+        const size_t  n_continuation_found{detail.auxillery_data
         };
         const size_t  total_units{n_continuation_found + 1};
-        const char8_t leading_byte{_basic_unicode_error.u8_code_points[0]};
+        const char8_t leading_byte{detail.u8_code_points[0]};
         const size_t expected_sequence_length{utf8_sequence_length(leading_byte)
         };
         const size_t expected_continuation{expected_sequence_length - 1};
         const bool   is_ascii{expected_sequence_length == 1};
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u8_code_points, total_units),
+            chars_to_hex(detail.u8_code_points, total_units),
             total_units,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6179,15 +6154,15 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     break;
     case invalid_utf8_byte:
     {
-        const size_t  n_continuation_found{_basic_unicode_error.auxillery_data
+        const size_t  n_continuation_found{detail.auxillery_data
         };
         const size_t  total_units{n_continuation_found + 1};
-        const char8_t invalid_byte{_basic_unicode_error.u8_code_points[0]};
+        const char8_t invalid_byte{detail.u8_code_points[0]};
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u8_code_points, total_units),
+            chars_to_hex(detail.u8_code_points, total_units),
             total_units,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_type_arg
         ));
         if (total_units == 1)
@@ -6229,15 +6204,15 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     break;
     case iterator_begin_reached_before_leading_byte:
     {
-        const size_t n_continuation_found{_basic_unicode_error.auxillery_data
+        const size_t n_continuation_found{detail.auxillery_data
         };
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
             chars_to_hex(
-                _basic_unicode_error.u8_code_points, n_continuation_found
+                detail.u8_code_points, n_continuation_found
             ),
             n_continuation_found,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6268,9 +6243,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     {
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u16_code_points, 1),
+            chars_to_hex(detail.u16_code_points, 1),
             1,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_type_arg
         ));
         msg.append(
@@ -6292,9 +6267,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     {
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u16_code_points, 2),
+            chars_to_hex(detail.u16_code_points, 2),
             2,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_type_arg
         ));
         msg.append(u8" form the end of a surrogate "
@@ -6302,7 +6277,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(make_hex_from_char<
                    true,
                    hex_padding::full_width,
-                   str_prefix::zero_x>(_basic_unicode_error.u16_code_points[1]
+                   str_prefix::zero_x>(detail.u16_code_points[1]
         ));
         msg.append(u8") is a low surrogate, which must be preceded by a high "
                    u8"surrogate inclusively between 0xD800 and 0xDBFF. "
@@ -6310,7 +6285,7 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         msg.append(make_hex_from_char<
                    true,
                    hex_padding::full_width,
-                   str_prefix::zero_x>(_basic_unicode_error.u16_code_points[0]
+                   str_prefix::zero_x>(detail.u16_code_points[0]
         ));
         msg.append(u8") falls outside this range, and therefore the two code "
                    u8"units ");
@@ -6321,9 +6296,9 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
     {
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
-            chars_to_hex(_basic_unicode_error.u16_code_points, 1),
+            chars_to_hex(detail.u16_code_points, 1),
             1,
-            _basic_unicode_error.character_type,
+            detail.character_type,
             string_type_arg
         ));
         msg.append(u8" is a high surrogate. When scanned forwards, high "
@@ -6350,13 +6325,13 @@ requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
 constexpr prev_char32_error::prev_char32_error_code
     prev_char32_error::get_enum() const noexcept
 {
-    return _code;
+    return error_code;
 }
 
 constexpr const basic_unicode_error&
     prev_char32_error::error() const noexcept
 {
-    return _basic_unicode_error;
+    return detail;
 }
 
 template <typename ItteratorType>
@@ -8083,7 +8058,7 @@ constexpr forward_scan_unicode_error
         basic_unicode_error{
             .error_code = basic_unicode_error::basic_unicode_error_code::generic_error,
             .u8_code_points = { code_points_arg },
-            . character_type = character_type_enum::utf8
+            .character_type = character_type_enum::utf8
         }
     );
 }
@@ -8372,7 +8347,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::invalid_unicode_char,
+        from_formatted_string_error::error_code_enum::invalid_unicode_char,
         forward_scan_error_arg,
         std::string_view(),
         {0, 0, current_pos_arg},
@@ -8389,7 +8364,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::ascii_out_of_range,
+        from_formatted_string_error::error_code_enum::ascii_out_of_range,
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
@@ -8414,7 +8389,7 @@ constexpr from_formatted_string_error
         ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::
+        from_formatted_string_error::error_code_enum::
             escape_char_then_unable_to_extract_unicode,
         forward_scan_error_arg,
         std::string_view(),
@@ -8432,7 +8407,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::escape_char_then_end_of_input,
+        from_formatted_string_error::error_code_enum::escape_char_then_end_of_input,
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
@@ -8456,7 +8431,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::unrecognised_escape_char,
+        from_formatted_string_error::error_code_enum::unrecognised_escape_char,
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
@@ -8483,7 +8458,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::
+        from_formatted_string_error::error_code_enum::
             reading_hex_unable_to_extract_unicode,
         forward_scan_error_arg,
         hex_digits_arg,
@@ -8504,7 +8479,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::reading_hex_end_of_input_found,
+        from_formatted_string_error::error_code_enum::reading_hex_end_of_input_found,
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
@@ -8531,7 +8506,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::invalid_hex_digit,
+        from_formatted_string_error::error_code_enum::invalid_hex_digit,
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,
@@ -8558,7 +8533,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::
+        from_formatted_string_error::error_code_enum::
             invalid_unicode_after_conversion,
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
@@ -8582,7 +8557,7 @@ constexpr from_formatted_string_error
     ) noexcept
 {
     return from_formatted_string_error(
-        from_formatted_string_error::error_code::end_of_input,
+        from_formatted_string_error::error_code_enum::end_of_input,
         forward_scan_unicode_error(
             forward_scan_unicode_error::forward_scan_unicode_error_code::
                 generic_error,

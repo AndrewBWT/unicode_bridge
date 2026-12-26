@@ -80,8 +80,8 @@ inline void
         const unicode_bridge::forward_scan_unicode_error& error_r_arg
     )
 {
-    REQUIRE(error_l_arg.code() == error_l_arg.code());
-    equal_basic_unicode_error(error_l_arg.error(), error_r_arg.error());
+    REQUIRE(error_l_arg.error_code == error_l_arg.error_code);
+    equal_basic_unicode_error(error_l_arg.detail, error_r_arg.detail);
 }
 
 /*!
@@ -7573,7 +7573,7 @@ TEST_CASE(
         REQUIRE_FALSE(res.has_value());
         CHECK(
             res.error().code()
-            == from_formatted_string_error::error_code::end_of_input
+            == from_formatted_string_error::error_code_enum::end_of_input
         );
         CHECK(cast_ascii<char>(res.error().message()) == expected);
         CHECK(cast_ascii<char>(res.error().message(it, sv.end())) == expected);
