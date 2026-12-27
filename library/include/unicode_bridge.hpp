@@ -550,7 +550,7 @@ public:
          *
          * Uses:
          * - u8_code_points. Contains the original bytes encountered.
-         * - auxillary_data. The number of u8_code_points used.
+         * - auxiliary_data. The number of u8_code_points used.
          * - char32_character(). The value encoded by u8_code_points.
          */
         overlong_encoding,
@@ -564,7 +564,7 @@ public:
          *
          * Uses:
          * - u8_code_points. Contains the original bytes encountered.
-         * - auxillary_data. The number of u8_code_points used.
+         * - auxiliary_data. The number of u8_code_points used.
          * - char32_character(). The invalid value encoded by
          * u8_code_points.
          */
@@ -596,7 +596,7 @@ public:
     //! Stores a single UTF-32 character.
     char32_t char32_character               = U'\0';
     //! Auxiliary data. Used for storing limits on arrays and enum values.
-    std::uint8_t auxillary_data             = 0;
+    std::uint8_t auxiliary_data             = 0;
     //! Stores two UTF-16 characters.
     std::array<char16_t, 2> u16_code_points = {};
     //! The character type of the original input.
@@ -692,7 +692,7 @@ public:
          * Uses:
          * - detail.u8_code_points (index 0, indexes {0,1}, or indexes
          * {0,1,2}).
-         * - detail.auxillary_data. A truncated_sequence_sub_error value,
+         * - detail.auxiliary_data. A truncated_sequence_sub_error value,
          * cast to std::uint8_t.
          */
         truncated_sequence,
@@ -706,7 +706,7 @@ public:
          *
          * Uses:
          * - detail.u8_code_points (from indexes {0,1} up to {0,1,2,3}).
-         * - detail.auxillary_data. An invalid_continuation_byte_sub_error
+         * - detail.auxiliary_data. An invalid_continuation_byte_sub_error
          * value, cast to std::uint8_t.
          */
         invalid_continuation_byte,
@@ -850,8 +850,6 @@ public:
     forward_scan_unicode_error detail;
     //! The position in the input where the error occurred.
     std::size_t character_index;
-    //! Number of characters written to the output string.
-    std::size_t partial_output_size;
 private:
     /*!
      * @brief Given a string object, creates the error
@@ -2830,7 +2828,7 @@ constexpr std::conditional_t<
                 .error_code = error_code_arg,
                 .u8_code_points = u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
                 .char32_character = code_point_arg,
-                .auxillary_data = static_cast<uint8_t>(sequence_length_arg),
+                .auxiliary_data = static_cast<uint8_t>(sequence_length_arg),
                 .character_type = character_type_enum::utf8
             };
         };
@@ -3184,10 +3182,10 @@ basic_unicode_error::internal_message(
         u8string char_as_u8;
         add_char_to_unicode_string(char32_character, char_as_u8);
         utf8_begin_str(
-            chars_to_hex(u8_code_points, auxillary_data), auxillary_data
+            chars_to_hex(u8_code_points, auxiliary_data), auxiliary_data
         );
         msg.append(u8" form a ");
-        msg.append(small_number_as_string(auxillary_data));
+        msg.append(small_number_as_string(auxiliary_data));
         msg.append(u8"-byte sequence encoding ");
         msg.append(codepoint_as_hex);
         msg.append(u8". This is an overlong encoding — ");
@@ -3218,10 +3216,10 @@ basic_unicode_error::internal_message(
             hex_padding::min_four,
             str_prefix::unicode_plus>(char32_character);
         utf8_begin_str(
-            chars_to_hex(u8_code_points, auxillary_data), auxillary_data
+            chars_to_hex(u8_code_points, auxiliary_data), auxiliary_data
         );
         msg.append(u8" form a ");
-        msg.append(small_number_as_string(auxillary_data));
+        msg.append(small_number_as_string(auxiliary_data));
         msg.append(u8"-byte sequence encoding ");
         msg.append(codepoint_as_hex);
         msg.append(u8". However, ");
@@ -3347,7 +3345,7 @@ forward_scan_unicode_error::message(
              u8"the sequence is incomplete, it " }, // case 5
         };
         const auto& [expected_code_points, code_points_encountered, error_str]
-            = truncated_sequence_byte_table[detail.auxillary_data
+            = truncated_sequence_byte_table[detail.auxiliary_data
             ];
         utf8_begin_str(
             chars_to_hex(u8_code_points, code_points_encountered),
@@ -3469,7 +3467,7 @@ forward_scan_unicode_error::message(
         };
 
         const auto& [expected_code_point_size, invalid_code_point_indexes, numb_invalid_code_points, str_1, str_2, str_3]
-            = continuation_byte_error_table[detail.auxillary_data
+            = continuation_byte_error_table[detail.auxiliary_data
             ];
         u8string invalid_code_points;
         for (size_t idx{ 0 }; idx < numb_invalid_code_points; ++idx)
@@ -4329,7 +4327,7 @@ unicode_to_ascii_error::internal_message(
     auto print_func = [&]()
         {
             msg.append(u8" encode");
-            msg.append(basic_error_data.auxillary_data == 1 ? u8"s" : u8"");
+            msg.append(basic_error_data.auxiliary_data == 1 ? u8"s" : u8"");
             msg.append(u8" the Unicode scalar value ");
             msg.append(make_hex_from_char<
                 true,
@@ -4364,9 +4362,9 @@ unicode_to_ascii_error::internal_message(
             detail.character_index,
             chars_to_hex(
                 basic_error_data.u8_code_points,
-                basic_error_data.auxillary_data
+                basic_error_data.auxiliary_data
             ),
-            basic_error_data.auxillary_data,
+            basic_error_data.auxiliary_data,
             basic_error_data.character_type,
             str_arg
         ));
@@ -4377,9 +4375,9 @@ unicode_to_ascii_error::internal_message(
             detail.character_index,
             chars_to_hex(
                 basic_error_data.u16_code_points,
-                basic_error_data.auxillary_data
+                basic_error_data.auxiliary_data
             ),
-            basic_error_data.auxillary_data,
+            basic_error_data.auxiliary_data,
             basic_error_data.character_type,
             str_arg
         ));
@@ -4390,9 +4388,9 @@ unicode_to_ascii_error::internal_message(
             detail.character_index,
             chars_to_hex(
                 std::array<char32_t, 1>{basic_error_data.char32_character},
-                basic_error_data.auxillary_data
+                basic_error_data.auxiliary_data
             ),
-            basic_error_data.auxillary_data,
+            basic_error_data.auxiliary_data,
             basic_error_data.character_type,
             str_arg
         ));
@@ -4541,7 +4539,7 @@ prev_char32_error::message(
         break;
     case leading_byte_sequence_length_mismatch:
     {
-        const size_t  n_continuation_found{ detail.auxillary_data
+        const size_t  n_continuation_found{ detail.auxiliary_data
         };
         const size_t  total_units{ n_continuation_found + 1 };
         const char8_t leading_byte{ detail.u8_code_points[0] };
@@ -4620,7 +4618,7 @@ prev_char32_error::message(
     break;
     case invalid_utf8_byte:
     {
-        const size_t  n_continuation_found{ detail.auxillary_data
+        const size_t  n_continuation_found{ detail.auxiliary_data
         };
         const size_t  total_units{ n_continuation_found + 1 };
         const char8_t invalid_byte{ detail.u8_code_points[0] };
@@ -4670,7 +4668,7 @@ prev_char32_error::message(
     break;
     case iterator_begin_reached_before_leading_byte:
     {
-        const size_t n_continuation_found{ detail.auxillary_data
+        const size_t n_continuation_found{ detail.auxiliary_data
         };
         msg.append(generic_begin_str<backward_iterator_arg>(
             0,
@@ -4829,7 +4827,6 @@ template <typename ArgType>
     auto                     string_iterator = sv.begin();
     auto                     string_iterator_end = sv.end();
     auto                     str_inserter(back_inserter(str_to_append_to_arg));
-    size_t                   chars_written{ 0 };
     for (size_t idx{ 0 }; string_iterator != string_iterator_end; ++idx)
     {
         const auto character{ *string_iterator };
@@ -4839,7 +4836,6 @@ template <typename ArgType>
         {
             str_inserter = static_cast<char>(character);
             ++string_iterator;
-            ++chars_written;
         }
         else
         {
@@ -4863,11 +4859,11 @@ template <typename ArgType>
                                     character_res.value().second
                                 )),
 .char32_character = (character_res.value().first),
-.auxillary_data = (static_cast<uint8_t>(
+.auxiliary_data = (static_cast<uint8_t>(
                                     character_res.value().second
                                 )),
 .character_type = character_type_enum::utf8
-                } }, .character_index = idx, .partial_output_size = chars_written } }
+                } }, .character_index = idx } }
                     );
                 }
                 else if constexpr (same_as<CharT, char16_t>
@@ -4884,11 +4880,11 @@ template <typename ArgType>
             non_ascii_character_found_from_utf16, .detail = unicode_conversion_error{ .detail = forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error, .detail = basic_unicode_error{
     .char32_character = (character_res.value().first),
-    .auxillary_data = static_cast<uint8_t>(character_res.value().second),
+    .auxiliary_data = static_cast<uint8_t>(character_res.value().second),
     .u16_code_points = u16_chars,
     .character_type = (same_as<CharT, wchar_t>) ? character_type_enum::utf16_wchar
                                  : character_type_enum::utf16
-                } }, .character_index = idx, .partial_output_size = chars_written } }
+                } }, .character_index = idx} }
                     );
                 }
                 else if constexpr (same_as<CharT, char32_t>
@@ -4900,10 +4896,10 @@ template <typename ArgType>
             non_ascii_character_found_from_utf32, .detail = unicode_conversion_error{ .detail = forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                     generic_error, .detail = basic_unicode_error{
                     .char32_character = (character_res.value().first),
-                    .auxillary_data = 1,
+                    .auxiliary_data = 1,
                     .character_type = (same_as<CharT, wchar_t>) ? character_type_enum::utf32_wchar
                                  : character_type_enum::utf32
-                } }, .character_index = idx, .partial_output_size = chars_written } }
+                } }, .character_index = idx } }
                     );
                 }
             }
@@ -4911,7 +4907,7 @@ template <typename ArgType>
             {
                 return make_optional(
                     unicode_to_ascii_error{ .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::
-            invalid_unicode_character, .detail = unicode_conversion_error{ .detail = (character_res.error()), .character_index = idx, .partial_output_size = chars_written } }
+            invalid_unicode_character, .detail = unicode_conversion_error{ .detail = (character_res.error()), .character_index = idx} }
                 );
             }
         }
@@ -5054,7 +5050,6 @@ template <typename OutputChar, typename ArgType>
     auto                         begin_str = std::begin(sv);
     auto                         end_str = std::end(sv);
     auto                         current_itt = begin_str;
-    size_t                       chars_written = 0;
     while (current_itt != end_str)
     {
         auto next_char32 = forward_scan_for_next_char32<true, InputChar>(
@@ -5064,11 +5059,11 @@ template <typename OutputChar, typename ArgType>
         {
             current_itt += next_char32.value().second;
             auto character = next_char32.value().first;
-            chars_written += add_char_to_unicode_string(character, output_arg);
+            add_char_to_unicode_string(character, output_arg);
         }
         else
         {
-            return make_optional(unicode_conversion_error{ .detail = next_char32.error(), .character_index = static_cast<std::size_t>(std::distance(begin_str, current_itt)), .partial_output_size = chars_written });
+            return make_optional(unicode_conversion_error{ .detail = next_char32.error(), .character_index = static_cast<std::size_t>(std::distance(begin_str, current_itt)) });
         }
     }
     return std::nullopt;
@@ -6258,7 +6253,7 @@ constexpr std::conditional_t<
                                     .u8_code_points = u8_units_to_arr(
                                         scan, n_continuation + 1
                                     ),
-                                    .auxillary_data
+                                    .auxiliary_data
                                     = static_cast<uint8_t>(n_continuation),
                                     .character_type = character_type_enum::utf8
                                 }, .error_code = prev_char32_error::prev_char32_error_code::
@@ -6308,7 +6303,7 @@ constexpr std::conditional_t<
                         return unexpected(prev_char32_error{ .detail = basic_unicode_error{
                                 .u8_code_points
                                 = u8_units_to_arr(scan, n_continuation + 1),
-                                .auxillary_data
+                                .auxiliary_data
                                 = static_cast<uint8_t>(n_continuation),
                                 .character_type = character_type_enum::utf8
                             }, .error_code = prev_char32_error::prev_char32_error_code::
@@ -6327,7 +6322,7 @@ constexpr std::conditional_t<
         {
             return unexpected(prev_char32_error{ .detail = basic_unicode_error{
                     .u8_code_points = u8_units_to_arr(scan, n_continuation),
-                    .auxillary_data = static_cast<std::uint8_t>(n_continuation),
+                    .auxiliary_data = static_cast<std::uint8_t>(n_continuation),
                     .character_type = character_type_enum::utf8
                 }, .error_code = prev_char32_error::prev_char32_error_code::
                     iterator_begin_reached_before_leading_byte });
@@ -6754,7 +6749,7 @@ constexpr std::conditional_t<
                                 .u8_code_points = u8_units_to_arr(
                                     local_iterator, code_units_processed_remaining
                                 ),
-                                .auxillary_data = std::to_underlying(sub_error),
+                                .auxiliary_data = std::to_underlying(sub_error),
                                 .character_type = character_type_enum::utf8
                             } });
                     }
@@ -6839,7 +6834,7 @@ constexpr std::conditional_t<
                                         iterator_arg,
                                         code_point_size
                                     ),
-                            .auxillary_data = std::to_underlying(sub_error),
+                            .auxiliary_data = std::to_underlying(sub_error),
                             .character_type = character_type_enum::utf8
                                 } });
                         }
