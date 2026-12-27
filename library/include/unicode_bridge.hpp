@@ -5315,6 +5315,7 @@ template <typename ArgType>
         ArgType str_arg
     ) noexcept
 {
+    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using namespace std;
     using InputChar = char_type_of_t<ArgType>;
     auto   str_as_sv = basic_string_view<InputChar>(str_arg);
@@ -5323,7 +5324,7 @@ template <typename ArgType>
         size_t count = 0;
         for (const char8_t byte : str_as_sv)
         {
-            count += internal::is_utf8_continuation_byte(byte) ? 0 : 1;
+            count += is_utf8_continuation_byte(byte) ? 0u : 1u;
         }
         return count;
     }
@@ -5334,7 +5335,7 @@ template <typename ArgType>
         for (const auto& char_var : str_as_sv)
         {
             const char16_t var_as_u16 = static_cast<char16_t>(char_var);
-            count += internal::is_low_surrogate(var_as_u16) ? 0 : 1;
+            count += is_low_surrogate(var_as_u16) ? 0u : 1u;
         }
         return count;
     }
@@ -6352,7 +6353,7 @@ template <bool Return_Reason, typename OutputChar, typename ArgType>
     for (; string_iterator != string_iterator_end;)
     {
         auto res = next_formatted_unicode_char_internal<true, OutputChar>(
-            std::distance(start_itt, string_iterator),
+            static_cast<std::size_t>(std::distance(start_itt, string_iterator)),
             string_iterator,
             string_iterator_end
         );
@@ -7009,7 +7010,7 @@ constexpr std::conditional_t<
     if (prev_char32_t_result.has_value())
     {
         const auto& [character, char_size] {prev_char32_t_result.value()};
-        iterator_arg = std::prev(iterator_arg, char_size);
+        iterator_arg = std::prev(iterator_arg, static_cast<std::iter_difference_t<T>>(char_size));
         return conditional_t<
             Return_Reason,
             std::expected<char32_t, prev_char32_error>,
