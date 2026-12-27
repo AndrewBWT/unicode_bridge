@@ -1726,7 +1726,7 @@ convert_ascii_to_unicode(ArgType arg) noexcept;
  * @tparam ArgType The type of the argument: anything convertible to
  * `std::string_view`, or a single `char`.
  * @param arg The ASCII string or character to convert.
- * @param output_arg The string to append the result to.
+ * @param str_to_append_to_arg The string to append the result to.
  * @return Whether conversion succeeded, and how many code units were appended
  * to output_arg.
  */
@@ -1735,7 +1735,7 @@ template <typename OutputChar, typename ArgType>
 constexpr append_result
 convert_ascii_to_unicode_append(
     ArgType                        arg,
-    std::basic_string<OutputChar>& output_arg
+    std::basic_string<OutputChar>& str_to_append_to_arg
 ) noexcept;
 
 /** @} */ // end of group from_ascii
@@ -1771,7 +1771,7 @@ unicode_conversion(ArgType arg) noexcept;
  * @tparam ArgType The type of the argument: a Unicode string-like type, or a
  * single Unicode character.
  * @param arg The Unicode string or character to convert.
- * @param output_arg The string to append the result to.
+ * @param str_to_append_to_arg The string to append the result to.
  * @return Whether conversion succeeded, and how many code units were appended
  * to output_arg.
  */
@@ -1780,7 +1780,7 @@ template <typename OutputChar, typename ArgType>
 constexpr append_result
 unicode_conversion_append(
     ArgType                        arg,
-    std::basic_string<OutputChar>& output_arg
+    std::basic_string<OutputChar>& str_to_append_to_arg
 ) noexcept;
 
 /** @} */ // end of group conversion
@@ -2428,6 +2428,24 @@ constexpr T single_char16_limit_and_three_char8_limit() noexcept;
 template <typename T>
     requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
 constexpr T two_char8_limit() noexcept;
+/*!
+ * @brief Runs an append function on an existing string, and reports whether
+ * it succeeded and how many code units it appended.
+ *
+ * @tparam Output The type of the string appended to.
+ * @tparam AppendFn The append function. Takes an `Output&`, and returns a
+ * `std::optional` of an error: empty on success.
+ * @param output_arg The string to append to.
+ * @param append_arg The append function.
+ * @return Whether the append succeeded, and how many code units were written.
+ */
+template <typename Output, typename AppendFn>
+requires append_function_c<AppendFn, Output>
+constexpr append_result
+run_append_to(
+    Output& output_arg,
+    AppendFn append_arg
+);
 /*!
  * @brief Gets the specified constant.
  *
@@ -4944,15 +4962,15 @@ convert_unicode_to_ascii_append(
 ) noexcept
 {
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    const std::size_t original_size{ str_to_append_to_arg.size() };
-    const bool        succeeded{ not convert_unicode_to_ascii_append_impl(
-                                     as_string_view(arg), str_to_append_to_arg
-    )
-                                     .has_value() };
-    return append_result{
-        .succeeded = succeeded,
-        .code_units_written = str_to_append_to_arg.size() - original_size
-    };
+    return run_append_to(
+        str_to_append_to_arg,
+        [&](auto& output_arg)
+        {
+            return convert_unicode_to_ascii_append_impl(
+                as_string_view(arg), output_arg
+            );
+        }
+    );
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
@@ -5015,19 +5033,19 @@ template <typename OutputChar, typename ArgType>
 constexpr append_result
 convert_ascii_to_unicode_append(
     ArgType                        arg,
-    std::basic_string<OutputChar>& output_arg
+    std::basic_string<OutputChar>& str_to_append_to_arg
 ) noexcept
 {
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    const std::size_t original_size{ output_arg.size() };
-    const bool        succeeded{ not convert_ascii_to_unicode_append_impl<OutputChar>(
-                                     as_string_view(arg), output_arg
-    )
-                                     .has_value() };
-    return append_result{
-        .succeeded = succeeded,
-        .code_units_written = output_arg.size() - original_size
-    };
+    return run_append_to(
+        str_to_append_to_arg,
+        [&](auto& output_arg)
+        {
+            return convert_ascii_to_unicode_append_impl(
+                as_string_view(arg), output_arg
+            );
+        }
+    );
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
@@ -5094,19 +5112,20 @@ template <typename OutputChar, typename ArgType>
 constexpr append_result
 unicode_conversion_append(
     ArgType                        arg,
-    std::basic_string<OutputChar>& output_arg
+    std::basic_string<OutputChar>& str_to_append_to_arg
 ) noexcept
 {
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    const std::size_t original_size{ output_arg.size() };
-    const bool        succeeded{ not unicode_conversion_append_impl<OutputChar>(
-                                     as_string_view(arg), output_arg
-    )
-                                     .has_value() };
-    return append_result{
-        .succeeded = succeeded,
-        .code_units_written = output_arg.size() - original_size
-    };
+    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
+    return run_append_to(
+        str_to_append_to_arg,
+        [&](auto& output_arg)
+        {
+            return unicode_conversion_append_impl(
+                as_string_view(arg), output_arg
+            );
+        }
+    );
 }
 
 template <typename ArgType>
@@ -5872,6 +5891,21 @@ template <typename T>
     constexpr T two_char8_limit() noexcept
 {
     return 0x7FF;
+}
+template <typename Output, typename AppendFn>
+    requires append_function_c<AppendFn, Output>
+constexpr append_result
+run_append_to(
+    Output& output_arg,
+    AppendFn append_arg
+)
+{
+    const std::size_t original_size{ output_arg.size() };
+    const bool        succeeded{ not append_arg(output_arg).has_value() };
+    return append_result{
+    .succeeded = succeeded,
+    .code_units_written = output_arg.size() - original_size
+    };
 }
 
 template <typename T>
