@@ -626,6 +626,7 @@ private:
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
                  is_complete_unicode_string_arg_type_c<String_Type>
              && UNICODE_BRIDGE_NAMESPACE_INTERNAL::is_arg_type_c<Arg_Type>
+    [[nodiscard]]
     constexpr std::u8string
         internal_message(
             const std::size_t  character_index_arg,
@@ -792,6 +793,7 @@ private:
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
                  is_complete_unicode_string_arg_type_c<String_Type>
              && UNICODE_BRIDGE_NAMESPACE_INTERNAL::is_arg_type_c<Arg_Type>
+    [[nodiscard]]
     constexpr std::u8string
         message(
             const std::size_t  character_index_arg,
@@ -834,6 +836,7 @@ private:
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
                  is_complete_unicode_string_arg_type_c<String_Type>
              && UNICODE_BRIDGE_NAMESPACE_INTERNAL::is_arg_type_c<Arg_Type>
+    [[nodiscard]]
     constexpr std::u8string
         message(const String_Type& str_arg) const noexcept;
 public:
@@ -844,6 +847,7 @@ public:
      *
      * @return A std::u8string representing the error.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message() const noexcept;
     /*!
@@ -860,6 +864,7 @@ public:
              && std::convertible_to<
                  ArgType,
                  std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr std::u8string
         message(ArgType str_arg) const noexcept;
     /*!
@@ -874,6 +879,7 @@ public:
      */
     template <typename CharT>
     requires char_type_is_unicode_c<CharT>
+    [[nodiscard]]
     constexpr std::u8string
         message(const CharT char_arg) const noexcept;
 };
@@ -911,6 +917,7 @@ private:
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
                  is_complete_ascii_string_arg_type_c<String_Type>
              && UNICODE_BRIDGE_NAMESPACE_INTERNAL::is_arg_type_c<Arg_Type>
+    [[nodiscard]]
     constexpr std::u8string
         message(const String_Type& str_arg) const;
 public:
@@ -921,6 +928,7 @@ public:
      * Used to create the output message.
      * @return A string representing the error.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message(const std::string_view complete_string_arg) const;
     /*!
@@ -928,6 +936,7 @@ public:
      * @param char_arg The character which created this error.
      * @return A string representing this error.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message(const char char_arg) const;
     /*!
@@ -935,6 +944,7 @@ public:
      *
      * @return A string representing the error.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message() const;
 };
@@ -998,6 +1008,7 @@ private:
     template <typename String_Type>
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         is_complete_unicode_string_arg_type_c<String_Type>
+        [[nodiscard]]
         constexpr std::u8string
         internal_message(String_Type str_arg) const;
 public:
@@ -1008,6 +1019,7 @@ public:
      *
      * @return A std::u8string representing the error.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message() const;
     /*!
@@ -1027,6 +1039,7 @@ public:
              && std::convertible_to<
                  ArgType,
                  std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr std::u8string
         message(ArgType str_arg) const;
     /*!
@@ -1041,6 +1054,7 @@ public:
      */
     template <typename CharT>
     requires char_type_is_unicode_c<CharT>
+    [[nodiscard]]
     constexpr std::u8string
         message(const CharT char_arg) const;
 };
@@ -1099,6 +1113,7 @@ private:
     template <typename Arg_Type, typename String_Type>
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         is_complete_unicode_string_arg_type_c<String_Type>
+        [[nodiscard]]
         constexpr std::u8string
         message(const String_Type& str_arg) const;
 public:
@@ -1116,6 +1131,7 @@ public:
     template <typename IteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<IteratorType>::value_type>
+    [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_begin_arg, IteratorType itt_end_arg) const;
     /*!
@@ -1125,6 +1141,7 @@ public:
      *
      * @return A string representative of the error.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message() const;
 };
@@ -1220,6 +1237,7 @@ public:
     template <typename String_Type>
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
         is_complete_unicode_string_arg_type_c<String_Type>
+        [[nodiscard]]
         constexpr std::u8string
         message(const String_Type& iterator_args) const;
 public:
@@ -1238,12 +1256,14 @@ public:
     template <typename IteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<IteratorType>::value_type>
+    [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_end_arg, IteratorType itt_begin_arg) const;
     /*!
      * @brief Creates the error message representative of the object.
      * @return The error message representative of this object.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message() const;
 };
@@ -1330,6 +1350,7 @@ private:
     requires UNICODE_BRIDGE_NAMESPACE_INTERNAL::
                  is_complete_unicode_string_arg_type_c<String_Type>
              && UNICODE_BRIDGE_NAMESPACE_INTERNAL::is_arg_type_c<ArgType>
+    [[nodiscard]]
     constexpr std::u8string
         message_internal(const String_Type& string_type_arg) const;
 public:
@@ -1348,6 +1369,7 @@ public:
     template <typename IteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<IteratorType>::value_type>
+    [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_begin_arg, IteratorType itt_end_arg) const;
     /*!
@@ -1355,6 +1377,7 @@ public:
      *
      * @return A string representing the error.
      */
+    [[nodiscard]]
     constexpr std::u8string
         message() const;
     /*!
@@ -1372,6 +1395,7 @@ public:
              && std::convertible_to<
                  ArgType,
                  std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr std::u8string
         message(ArgType str_arg) const;
     /*!
@@ -1385,6 +1409,7 @@ public:
      */
     template <typename CharT>
     requires char_type_is_unicode_c<CharT>
+    [[nodiscard]]
     constexpr std::u8string
         message(const CharT char_arg) const;
 };
@@ -1444,6 +1469,7 @@ public:
  */
 template <typename T, typename E>
 requires is_error_type_c<E>
+[[nodiscard]]
 constexpr T
     value_or_throw(
         std::expected<T, E> result_arg
@@ -1469,6 +1495,7 @@ constexpr T
  * error.
  */
 template <typename T, typename E>
+[[nodiscard]]
 constexpr std::optional<T>
     to_optional(
         std::expected<T, E> expected_arg
@@ -1568,6 +1595,7 @@ public:
      * @param str_arg The string to print. It is not copied, so it must outlive
      * this object.
      */
+    [[nodiscard]]
     constexpr explicit unicode_print(const std::basic_string_view<CharT> str_arg
     ) noexcept;
     /*!
@@ -1578,6 +1606,7 @@ public:
      *
      * @return A string representing the Unicode string the object points to.
      */
+    [[nodiscard]]
     constexpr std::string
         str() const;
     /*!
@@ -1623,6 +1652,7 @@ unicode_print(std::wstring_view) -> unicode_print<wchar_t>;
   */
 template <typename ArgType>
     requires unicode_string_or_char_c<ArgType>
+[[nodiscard]]
 constexpr std::expected<std::string, unicode_to_ascii_error>
 convert_unicode_to_ascii(ArgType arg) noexcept;
 /*!
@@ -1667,6 +1697,7 @@ convert_unicode_to_ascii_append(
   */
 template <typename OutputChar, typename ArgType>
     requires char_type_is_unicode_c<OutputChar>&& ascii_string_or_char_c<ArgType>
+[[nodiscard]]
 constexpr std::expected<std::basic_string<OutputChar>, ascii_to_unicode_error>
 convert_ascii_to_unicode(ArgType arg) noexcept;
 /*!
@@ -1712,6 +1743,7 @@ convert_ascii_to_unicode_append(
   */
 template <typename OutputChar, typename ArgType>
     requires char_type_is_unicode_c<OutputChar>&& unicode_string_or_char_c<ArgType>
+[[nodiscard]]
 constexpr std::expected<std::basic_string<OutputChar>, unicode_conversion_error>
 unicode_conversion(ArgType arg) noexcept;
 /*!
@@ -1757,9 +1789,9 @@ template <typename ArgType>
 && std::convertible_to<
     ArgType,
     std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr bool
     is_valid_unicode(ArgType str_arg) noexcept;
-// TODO: Consider name change to valid_unicode_prefix_length
 /*!
  * @brief Finds how much of a string is valid Unicode.
  *
@@ -1776,6 +1808,7 @@ template <typename ArgType>
 && std::convertible_to<
     ArgType,
     std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr std::size_t
     valid_unicode_prefix_length(ArgType str_arg) noexcept;
 /*!
@@ -1790,6 +1823,7 @@ template <typename ArgType>
  */
 template <typename InputChar>
     requires char_type_is_unicode_c<InputChar>
+[[nodiscard]]
 constexpr bool
 is_valid_unicode(const InputChar char_arg) noexcept;
 /*!
@@ -1807,6 +1841,7 @@ template <typename ArgType>
 && std::convertible_to<
     ArgType,
     std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr bool
     is_valid_ascii(ArgType str_arg) noexcept;
 /*!
@@ -1821,6 +1856,7 @@ template <typename ArgType>
  */
 template <typename InputChar>
     requires is_char_type_c<InputChar>
+[[nodiscard]]
 constexpr bool
 is_valid_ascii(const InputChar char_arg) noexcept;
 
@@ -1848,6 +1884,7 @@ template <typename ArgType>
 && std::convertible_to<
     ArgType,
     std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr std::size_t
     count_chars(ArgType str_arg) noexcept;
 
@@ -1874,6 +1911,7 @@ template <typename IteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<IteratorType>::value_type> &&
             std::forward_iterator<IteratorType>
+            [[nodiscard]]
 constexpr std::expected <std::pair<char32_t, std::size_t>, next_char32_error>
 next_char32(
     const IteratorType iterator_arg,
@@ -1894,6 +1932,7 @@ next_char32(
 template <typename IteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<IteratorType>::value_type> && std::forward_iterator<IteratorType>
+            [[nodiscard]]
 constexpr std::expected<char32_t, next_char32_error>
 next_char32_and_increment_iterator(
     IteratorType& iterator_arg,
@@ -1921,7 +1960,8 @@ next_char32_and_increment_iterator(
 template <typename IteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<IteratorType>::value_type> && std::bidirectional_iterator<IteratorType>
-constexpr std::expected<std::pair<char32_t, std::size_t>, prev_char32_error>
+            [[nodiscard]]
+            constexpr std::expected<std::pair<char32_t, std::size_t>, prev_char32_error>
 prev_char32(
     const IteratorType iterator_arg,
     const IteratorType itt_start_arg
@@ -1941,7 +1981,8 @@ prev_char32(
         template <typename IteratorType>
             requires char_type_is_unicode_c<
                 typename std::iterator_traits<IteratorType>::value_type>&& std::bidirectional_iterator<IteratorType>
-constexpr std::expected<char32_t, prev_char32_error>
+                    [[nodiscard]]
+                    constexpr std::expected<char32_t, prev_char32_error>
 prev_char32_and_decrement_iterator(
     IteratorType& iterator_arg,
     const IteratorType itt_start_arg
@@ -1969,6 +2010,7 @@ prev_char32_and_decrement_iterator(
   */
 template <typename OutputChar, typename ArgType>
     requires is_char_type_c<OutputChar>&& string_or_char_c<ArgType>
+[[nodiscard]]
 constexpr std::basic_string<OutputChar>
 to_formatted_unicode_string(ArgType arg) noexcept;
 
@@ -1992,6 +2034,7 @@ to_formatted_unicode_string(ArgType arg) noexcept;
   */
 template <typename OutputChar, typename ArgType>
     requires is_char_type_c<OutputChar>&& unicode_string_or_char_c<ArgType>
+[[nodiscard]]
 constexpr std::
 expected<std::basic_string<OutputChar>, from_formatted_string_error>
 from_formatted_unicode_string(ArgType arg) noexcept;
@@ -2020,6 +2063,7 @@ template <typename OutputChar, typename IteratorType>
     requires char_type_is_unicode_c<
         typename std::iterator_traits<IteratorType>::value_type> && std::forward_iterator<IteratorType>
 && is_char_type_c<OutputChar>
+[[nodiscard]]
 constexpr std::expected<
     std::pair<std::basic_string<OutputChar>, IteratorType>,
     from_formatted_string_error>
@@ -2050,6 +2094,7 @@ constexpr std::expected<
   */
 template <typename OutputChar, typename InputChar>
     requires is_char_type_c<OutputChar>&& is_char_type_c<InputChar>
+[[nodiscard]]
 constexpr OutputChar
 unchecked_ascii_cast(const InputChar char_arg) noexcept;
 /*!
@@ -2115,6 +2160,7 @@ template <typename OutputChar, typename ArgType>
 && std::convertible_to<
     ArgType,
     std::basic_string_view<char_type_of_t<ArgType>>>
+    [[nodiscard]]
     constexpr std::basic_string<OutputChar>
     unchecked_ascii_cast(ArgType str_arg);
 
@@ -2145,6 +2191,7 @@ template <typename OutputChar, typename ArgType>
   */
 template <typename CharT>
     requires is_char_type_c<CharT>
+[[nodiscard]]
 constexpr bool
 is_whitespace(const CharT char_arg) noexcept;
 
@@ -2205,6 +2252,7 @@ struct focused_string_info
      * of the left context, focus and right context together.
      */
     template <typename Char>
+    [[nodiscard]]
     constexpr std::tuple<bool, bool, std::basic_string_view<Char>>
         make_focused_string(const std::basic_string_view<Char> str_arg);
 };
@@ -2267,6 +2315,7 @@ make_focused_string_info(
  */
 template <typename FromChar>
     requires (std::same_as<FromChar, char> || std::same_as<FromChar, char8_t>)
+[[nodiscard]]
 const char*
 cast_char_ptr(const FromChar* ptr_arg) noexcept;
 /*!
@@ -2290,6 +2339,7 @@ template <typename StringLike>
     && std::convertible_to<
     StringLike,
     std::basic_string_view<char_type_of_t<StringLike>>>
+    [[nodiscard]]
     std::string_view
     cast_string_view(const StringLike& str_arg) noexcept;
 

@@ -844,10 +844,7 @@ inline unicode_bridge::unicode_to_ascii_error
 {
     using namespace unicode_bridge;
     return unicode_to_ascii_error{
-        .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::
-            non_ascii_character_found,
-        .detail
-        = unicode_conversion_error{.detail = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = character_arg, .auxiliary_data = length_of_chars, .u16_code_points = utf16_chars_arg, .character_type = is_wchar_arg ? character_type_enum::utf16_wchar : character_type_enum::utf16}}, .character_index = index_arg}
+        .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::non_ascii_character_found, .detail = unicode_conversion_error{.detail = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = character_arg, .auxiliary_data = length_of_chars, .u16_code_points = utf16_chars_arg, .character_type = is_wchar_arg ? character_type_enum::utf16_wchar : character_type_enum::utf16}}, .character_index = index_arg}
     };
 }
 
@@ -1165,15 +1162,13 @@ std::vector<std::tuple<
             {mk_unicode<char8_t>({0xC2}),
              mk_to_ascii_invalid_unicode_character(
                  0, mk_truncated_sequence(
-                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-             1
+                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'}, 1
                  )
              ), ""},
             {mk_unicode<char8_t>({0xE2}),
              mk_to_ascii_invalid_unicode_character(
                  0, mk_truncated_sequence(
-                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-             1
+                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'}, 1
                  )
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x80}),
@@ -1189,8 +1184,7 @@ std::vector<std::tuple<
             {mk_unicode<char8_t>({0xF0}),
              mk_to_ascii_invalid_unicode_character(
                  0, mk_truncated_sequence(
-                     {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
-             1
+                     {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'}, 1
                  )
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90}),
@@ -1280,7 +1274,8 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       u8'\0'},
-            3)
+             3
+                 )
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x20, 0x80}, u8"hello"),
              mk_to_ascii_invalid_unicode_character(
@@ -1502,133 +1497,119 @@ std::vector<std::tuple<
              5, 2
              ), "hello"},
     };
-    initializer_list<tuple<u16string, unicode_to_ascii_error, string>> invalid_u16_errors = {
-        {mk_unicode<char16_t>({0xD800}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_high_surrogate_then_end_of_stream(u'\xD800', same_as<CharT, wchar_t>)
-         ), ""},
-        {mk_unicode<char16_t>({0xDBFF}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_high_surrogate_then_end_of_stream(u'\xDBFF', same_as<CharT, wchar_t>)
-         ), ""},
-        {u16string(u"hello") + mk_unicode<char16_t>({0xDBFF}),
-         mk_to_ascii_invalid_unicode_character(
-             5, mk_high_surrogate_then_end_of_stream(u'\xDBFF', same_as<CharT, wchar_t>)
-         ), "hello"},
-        {mk_unicode<char16_t>({0xDBFF}, u"hello"),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_high_surrogate_not_followed_by_low_surrogate(u'\xDBFF', u'h', same_as<CharT, wchar_t>)
-         ), ""},
-        {mk_unicode<char16_t>({0xD800, 0xD801}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_high_surrogate_not_followed_by_low_surrogate(u'\xD800', u'\xD801', same_as<CharT, wchar_t>)
-         ), ""},
-        {mk_unicode<char16_t>({0xDBFF, 0x4E00}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_high_surrogate_not_followed_by_low_surrogate(u'\xDBFF', u'\x4E00', same_as<CharT, wchar_t>)
-         ), ""},
-        {mk_unicode<char16_t>({0x0041, 0xD800, 0x0042, 0x0043}),
-         mk_to_ascii_invalid_unicode_character(
-             1, mk_high_surrogate_not_followed_by_low_surrogate(u'\xD800', u'\x0042', same_as<CharT, wchar_t>)
-         ), "A"},
-        {mk_unicode<char16_t>({0xDC00}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
-         ), ""},
-        {mk_unicode<char16_t>({0xDFFF}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_unexpected_low_surrogate(u'\xDFFF', same_as<CharT, wchar_t>)
-         ), ""},
-        {mk_unicode<char16_t>({0x0041, 0x0042, 0xDC00}),
-         mk_to_ascii_invalid_unicode_character(
-             2, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
-         ), "AB"},
-        {mk_unicode<char16_t>({0xDC00, 0x0041, 0x0042}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
-         ), ""},
-        {mk_unicode<char16_t>({0xDC00, 0xDC01}),
-         mk_to_ascii_invalid_unicode_character(
-             0, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
-         ), ""},
-        {u"é",
-         mk_to_ascii_non_ascii_character_found_from_utf16(
-             U'é', {static_cast<char16_t>(0x00E9), static_cast<char16_t>(0x0)},
-         0, 1,
-         std::same_as<CharT, wchar_t>
-         ), ""},
-        {u"helloégoodbye",
-         mk_to_ascii_non_ascii_character_found_from_utf16(
-             U'é', {static_cast<char16_t>(0x00E9), static_cast<char16_t>(0x0)},
-         5, 1,
-         std::same_as<CharT, wchar_t>
-         ), "hello"},
-        {u"😂",
-         mk_to_ascii_non_ascii_character_found_from_utf16(
-             U'😂', {static_cast<char16_t>(0xD83D), static_cast<char16_t>(0xDE02)},
-         0, 2,
-         std::same_as<CharT, wchar_t>
-         ), ""},
-        {u"hello😂goodbye",
-         mk_to_ascii_non_ascii_character_found_from_utf16(
-             U'😂', {static_cast<char16_t>(0xD83D), static_cast<char16_t>(0xDE02)},
-         5, 2,
-         std::same_as<CharT, wchar_t>
-         ), "hello"},
+    initializer_list<tuple<u16string, unicode_to_ascii_error, string>>
+        invalid_u16_errors = {
+            {mk_unicode<char16_t>({0xD800}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_high_surrogate_then_end_of_stream(u'\xD800', same_as<CharT, wchar_t>)
+             ), ""},
+            {mk_unicode<char16_t>({0xDBFF}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_high_surrogate_then_end_of_stream(u'\xDBFF', same_as<CharT, wchar_t>)
+             ), ""},
+            {u16string(u"hello") + mk_unicode<char16_t>({0xDBFF}),
+             mk_to_ascii_invalid_unicode_character(
+                 5, mk_high_surrogate_then_end_of_stream(u'\xDBFF', same_as<CharT, wchar_t>)
+             ), "hello"},
+            {mk_unicode<char16_t>({0xDBFF}, u"hello"),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_high_surrogate_not_followed_by_low_surrogate(u'\xDBFF', u'h', same_as<CharT, wchar_t>)
+             ), ""},
+            {mk_unicode<char16_t>({0xD800, 0xD801}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_high_surrogate_not_followed_by_low_surrogate(u'\xD800', u'\xD801', same_as<CharT, wchar_t>)
+             ), ""},
+            {mk_unicode<char16_t>({0xDBFF, 0x4E00}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_high_surrogate_not_followed_by_low_surrogate(u'\xDBFF', u'\x4E00', same_as<CharT, wchar_t>)
+             ), ""},
+            {mk_unicode<char16_t>({0x0041, 0xD800, 0x0042, 0x0043}),
+             mk_to_ascii_invalid_unicode_character(
+                 1, mk_high_surrogate_not_followed_by_low_surrogate(u'\xD800', u'\x0042', same_as<CharT, wchar_t>)
+             ), "A"},
+            {mk_unicode<char16_t>({0xDC00}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
+             ), ""},
+            {mk_unicode<char16_t>({0xDFFF}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_unexpected_low_surrogate(u'\xDFFF', same_as<CharT, wchar_t>)
+             ), ""},
+            {mk_unicode<char16_t>({0x0041, 0x0042, 0xDC00}),
+             mk_to_ascii_invalid_unicode_character(
+                 2, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
+             ), "AB"},
+            {mk_unicode<char16_t>({0xDC00, 0x0041, 0x0042}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
+             ), ""},
+            {mk_unicode<char16_t>({0xDC00, 0xDC01}),
+             mk_to_ascii_invalid_unicode_character(
+                 0, mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>)
+             ), ""},
+            {u"é",
+             mk_to_ascii_non_ascii_character_found_from_utf16(U'é', {static_cast<char16_t>(0x00E9), static_cast<char16_t>(0x0)}, 0, 1, std::same_as<CharT, wchar_t>),
+             ""},
+            {u"helloégoodbye",
+             mk_to_ascii_non_ascii_character_found_from_utf16(U'é', {static_cast<char16_t>(0x00E9), static_cast<char16_t>(0x0)}, 5, 1, std::same_as<CharT, wchar_t>),
+             "hello"},
+            {u"😂", mk_to_ascii_non_ascii_character_found_from_utf16(U'😂', {static_cast<char16_t>(0xD83D), static_cast<char16_t>(0xDE02)}, 0, 2, std::same_as<CharT, wchar_t>), ""
+            },
+            {u"hello😂goodbye",
+             mk_to_ascii_non_ascii_character_found_from_utf16(U'😂', {static_cast<char16_t>(0xD83D), static_cast<char16_t>(0xDE02)}, 5, 2, std::same_as<CharT, wchar_t>),
+             "hello"},
     };
     initializer_list<tuple<u32string, unicode_to_ascii_error, string>> invalid_u32_errors = {
         {mk_unicode<char32_t>({0xD800}),
          mk_to_ascii_invalid_unicode_character(
-             0,     mk_invalid_utf32_code_point(U'\xD800',     same_as<CharT,      wchar_t>)
-         ),                                                                                             ""     },
+             0,                                                  mk_invalid_utf32_code_point(U'\xD800',     same_as<CharT,      wchar_t>)
+         ),      ""  },
         {mk_unicode<char32_t>({0xDBFF}),
          mk_to_ascii_invalid_unicode_character(
-             0,     mk_invalid_utf32_code_point(U'\xDBFF',     same_as<CharT,      wchar_t>)
-         ),                                                                                             ""     },
+             0,                                                  mk_invalid_utf32_code_point(U'\xDBFF',     same_as<CharT,      wchar_t>)
+         ),      ""  },
         {mk_unicode<char32_t>({0xDC00}),
          mk_to_ascii_invalid_unicode_character(
-             0,     mk_invalid_utf32_code_point(U'\xDC00',     same_as<CharT,      wchar_t>)
-         ),                                                                                             ""     },
+             0,                                                  mk_invalid_utf32_code_point(U'\xDC00',     same_as<CharT,      wchar_t>)
+         ),      ""  },
         {mk_unicode<char32_t>({0xDFFF}),
          mk_to_ascii_invalid_unicode_character(
-             0,     mk_invalid_utf32_code_point(U'\xDFFF',     same_as<CharT,      wchar_t>)
-         ),                                                                                             ""     },
+             0,                                                  mk_invalid_utf32_code_point(U'\xDFFF',     same_as<CharT,      wchar_t>)
+         ),      ""  },
         {mk_unicode<char32_t>({0x0041, 0x0042, 0xD800}),
          mk_to_ascii_invalid_unicode_character(
-             2,     mk_invalid_utf32_code_point(U'\xD800',     same_as<CharT,      wchar_t>)
-         ),                                                                                             "AB"   },
+             2,                                                  mk_invalid_utf32_code_point(U'\xD800',     same_as<CharT,      wchar_t>)
+         ),      "AB"},
         {mk_unicode<char32_t>({0x0041, 0xD800, 0x0042}),
          mk_to_ascii_invalid_unicode_character(
-             1,     mk_invalid_utf32_code_point(U'\xD800',     same_as<CharT,      wchar_t>)
-         ),                                                                                             "A"    },
+             1,                                                  mk_invalid_utf32_code_point(U'\xD800',     same_as<CharT,      wchar_t>)
+         ),      "A" },
         {mk_unicode<char32_t>({0x11'0000}),
          mk_to_ascii_invalid_unicode_character(
-             0,     mk_invalid_utf32_code_point(U'\x110000',   same_as<CharT,      wchar_t>)
-         ),                                                                                             ""     },
+             0,                                                  mk_invalid_utf32_code_point(U'\x110000',   same_as<CharT,      wchar_t>)
+         ),      ""  },
         {mk_unicode<char32_t>({0x20'0000}),
          mk_to_ascii_invalid_unicode_character(
-             0,     mk_invalid_utf32_code_point(U'\x200000',   same_as<CharT,      wchar_t>)
-         ),                                                                                             ""     },
+             0,                                                  mk_invalid_utf32_code_point(U'\x200000',   same_as<CharT,      wchar_t>)
+         ),      ""  },
         {mk_unicode<char32_t>({0xFFFF'FFFF}),
          mk_to_ascii_invalid_unicode_character(
-             0,     mk_invalid_utf32_code_point(U'\xFFFFFFFF', same_as<CharT,      wchar_t>)
-         ),                                                                                             ""     },
+             0,                                                  mk_invalid_utf32_code_point(U'\xFFFFFFFF', same_as<CharT,      wchar_t>)
+         ),      ""  },
         {mk_unicode<char32_t>({0x0041, 0x0042, 0x11'0000}),
          mk_to_ascii_invalid_unicode_character(
-             2,     mk_invalid_utf32_code_point(U'\x110000',   same_as<CharT,      wchar_t>)
-         ),                                                                                             "AB"   },
+             2,                                                  mk_invalid_utf32_code_point(U'\x110000',   same_as<CharT,      wchar_t>)
+         ),      "AB"},
         {mk_unicode<char32_t>({0x0041, 0x11'0000, 0x0042}),
          mk_to_ascii_invalid_unicode_character(
-             1,     mk_invalid_utf32_code_point(U'\x110000',   same_as<CharT,      wchar_t>)
-         ),                                                                                             "A"    },
+             1,                                                  mk_invalid_utf32_code_point(U'\x110000',   same_as<CharT,      wchar_t>)
+         ),      "A" },
         {U"😂",
-         mk_to_ascii_non_ascii_character_found_from_utf32(
-             U'😂', 0,                                         std::same_as<CharT, wchar_t>
-         ), ""     },
+         mk_to_ascii_non_ascii_character_found_from_utf32(U'😂', 0,                                         std::same_as<CharT, wchar_t>),
+         ""                                                                                                                                    },
         {U"hello😂goodbye",
-         mk_to_ascii_non_ascii_character_found_from_utf32(
-             U'😂', 5,                                         std::same_as<CharT, wchar_t>
-         ), "hello"},
+         mk_to_ascii_non_ascii_character_found_from_utf32(U'😂', 5,                                         std::same_as<CharT, wchar_t>),
+         "hello"                                                                                                                               },
     };
     vector<tuple<basic_string<CharT>, unicode_to_ascii_error, string>> rv;
     auto fill_vector_func = [&]<typename T>(T list_arg)
@@ -2430,44 +2411,42 @@ std::vector<std::tuple<
             {mk_unicode<char8_t>({0xFF},                                u8"hello"),
              unicode_conversion_error{
                  .detail = mk_invalid_leading_byte(static_cast<char8_t>(0xFF)),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xFE},                                u8"hello"),
              unicode_conversion_error{
                  .detail = mk_invalid_leading_byte(static_cast<char8_t>(0xFE)),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0x80},                                u8"hello"),
              unicode_conversion_error{
                  .detail = mk_invalid_leading_byte(static_cast<char8_t>(0x80)),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xBF},                                u8"hello"),
              unicode_conversion_error{
                  .detail = mk_invalid_leading_byte(static_cast<char8_t>(0xBF)),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {u8string(u8"abc").append(mk_unicode<char8_t>({0xFF},       u8"def")),
              unicode_conversion_error{
                  .detail = mk_invalid_leading_byte(static_cast<char8_t>(0xFF)),
-                 .character_index     = 3
+                 .character_index = 3
              }, u8"abc"},
 
             {mk_unicode<char8_t>({0xC2},                                u8""),
              unicode_conversion_error{
                  .detail = mk_truncated_sequence(
-                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-                     1
+                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'}, 1
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE2},                                u8""),
              unicode_conversion_error{
                  .detail = mk_truncated_sequence(
-                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-                     1
+                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'}, 1
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE2, 0x80},                          u8""),
              unicode_conversion_error{
@@ -2478,15 +2457,14 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0},                                u8""),
              unicode_conversion_error{
                  .detail = mk_truncated_sequence(
-                     {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
-                     1
+                     {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'}, 1
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0, 0x90},                          u8""),
              unicode_conversion_error{
@@ -2497,7 +2475,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80},                    u8""),
              unicode_conversion_error{
@@ -2508,7 +2486,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE2, 0x80},                          u8"hello"),
              unicode_conversion_error{
@@ -2519,7 +2497,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90},      u8"def"),
              unicode_conversion_error{
@@ -2530,7 +2508,7 @@ std::vector<std::tuple<
                       u8'e'},
                      4
                  ),
-                 .character_index     = 3
+                 .character_index = 3
              }, u8"abc"},
             {mk_unicode<char8_t>({0xC2, 0x00},                          u8"hello"),
              unicode_conversion_error{
@@ -2541,7 +2519,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xC2, 0x20},                          u8"hello"),
              unicode_conversion_error{
@@ -2552,7 +2530,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xC2, 0xC0},                          u8"hello"),
              unicode_conversion_error{
@@ -2563,7 +2541,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE2, 0x80, 0x20},                    u8"hello"),
              unicode_conversion_error{
@@ -2574,7 +2552,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE2, 0x20, 0x80},                    u8"hello"),
              unicode_conversion_error{
@@ -2585,7 +2563,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0, 0x90, 0x20, 0x80},              u8"hello"),
              unicode_conversion_error{
@@ -2596,7 +2574,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80)},
                      4
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20},              u8"hello"),
              unicode_conversion_error{
@@ -2607,7 +2585,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20)},
                      4
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0, 0x20, 0x80, 0x80},              u8"hello"),
              unicode_conversion_error{
@@ -2618,7 +2596,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80)},
                      4
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xC0, 0x80},                          u8"hello"),
              unicode_conversion_error{
@@ -2630,7 +2608,7 @@ std::vector<std::tuple<
                      2,
                      U'\0'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xC1, 0xBF},                          u8"hello"),
              unicode_conversion_error{
@@ -2642,7 +2620,7 @@ std::vector<std::tuple<
                      2,
                      U'\x7F'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE0, 0x80, 0x80},                    u8"hello"),
              unicode_conversion_error{
@@ -2654,7 +2632,7 @@ std::vector<std::tuple<
                      3,
                      U'\0'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE0, 0x81, 0xBF},                    u8"hello"),
              unicode_conversion_error{
@@ -2666,7 +2644,7 @@ std::vector<std::tuple<
                      3,
                      U'\x7F'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xE0, 0x9F, 0xBF},                    u8"hello"),
              unicode_conversion_error{
@@ -2678,7 +2656,7 @@ std::vector<std::tuple<
                      3,
                      U'\x7FF'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0x80},              u8"hello"),
              unicode_conversion_error{
@@ -2690,7 +2668,7 @@ std::vector<std::tuple<
                      4,
                      U'\0'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF0, 0x80, 0x80, 0xBF},              u8"hello"),
              unicode_conversion_error{
@@ -2702,7 +2680,7 @@ std::vector<std::tuple<
                      4,
                      U'\x3F'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xED, 0xA0, 0x80},                    u8"hello"),
              unicode_conversion_error{
@@ -2714,7 +2692,7 @@ std::vector<std::tuple<
                      3,
                      U'\xD800'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xED, 0xAF, 0xBF},                    u8"hello"),
              unicode_conversion_error{
@@ -2726,7 +2704,7 @@ std::vector<std::tuple<
                      3,
                      U'\xDBFF'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xED, 0xB0, 0x80},                    u8"hello"),
              unicode_conversion_error{
@@ -2738,7 +2716,7 @@ std::vector<std::tuple<
                      3,
                      U'\xDC00'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xED, 0xBF, 0xBF},                    u8"hello"),
              unicode_conversion_error{
@@ -2750,7 +2728,7 @@ std::vector<std::tuple<
                      3,
                      U'\xDFFF'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF4, 0x90, 0x80, 0x80},              u8"hello"),
              unicode_conversion_error{
@@ -2762,7 +2740,7 @@ std::vector<std::tuple<
                      4,
                      U'\x110000'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {mk_unicode<char8_t>({0xF7, 0xBF, 0xBF, 0xBF},              u8"hello"),
              unicode_conversion_error{
@@ -2774,7 +2752,7 @@ std::vector<std::tuple<
                      4,
                      U'\x1FFFFF'
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8""   },
             {u8string(u8"abc")
                  + mk_unicode<char8_t>({0xED, 0xA0, 0x80}, u8"def"),
@@ -2787,7 +2765,7 @@ std::vector<std::tuple<
                      3,
                      U'\xD800'
                  ),
-                 .character_index     = 3
+                 .character_index = 3
              }, u8"abc"},
     };
     initializer_list<tuple<u16string, unicode_conversion_error, u16string>> invalid_u16_errors = {
@@ -2795,73 +2773,73 @@ std::vector<std::tuple<
          unicode_conversion_error{
              .detail
              = mk_high_surrogate_then_end_of_stream(u'\xD800', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {mk_unicode<char16_t>({0xDBFF},                         u""),
          unicode_conversion_error{
              .detail
              = mk_high_surrogate_then_end_of_stream(u'\xDBFF', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {u16string(u"hello") + mk_unicode<char16_t>({0xDBFF},   u""),
          unicode_conversion_error{
              .detail
              = mk_high_surrogate_then_end_of_stream(u'\xDBFF', same_as<CharT, wchar_t>),
-             .character_index     = 5
+             .character_index = 5
          }, u"hello"},
         {mk_unicode<char16_t>({0xDBFF},                         u"hello"),
          unicode_conversion_error{
              .detail
              = mk_high_surrogate_not_followed_by_low_surrogate(u'\xDBFF', u'h', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {mk_unicode<char16_t>({0xD800, 0xD801},                 u""),
          unicode_conversion_error{
              .detail
              = mk_high_surrogate_not_followed_by_low_surrogate(u'\xD800', u'\xD801', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {mk_unicode<char16_t>({0xDBFF, 0x4E00},                 u""),
          unicode_conversion_error{
              .detail
              = mk_high_surrogate_not_followed_by_low_surrogate(u'\xDBFF', u'\x4E00', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {mk_unicode<char16_t>({0x0041, 0xD800, 0x0042, 0x0043}, u""),
          unicode_conversion_error{
              .detail
              = mk_high_surrogate_not_followed_by_low_surrogate(u'\xD800', u'\x0042', same_as<CharT, wchar_t>),
-             .character_index     = 1
+             .character_index = 1
          }, u"A"    },
         {mk_unicode<char16_t>({0xDC00},                         u""),
          unicode_conversion_error{
              .detail
              = mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {mk_unicode<char16_t>({0xDFFF},                         u""),
          unicode_conversion_error{
              .detail
              = mk_unexpected_low_surrogate(u'\xDFFF', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {mk_unicode<char16_t>({0x0041, 0x0042, 0xDC00},         u""),
          unicode_conversion_error{
              .detail
              = mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>),
-             .character_index     = 2
+             .character_index = 2
          }, u"AB"   },
         {mk_unicode<char16_t>({0xDC00, 0x0041, 0x0042},         u""),
          unicode_conversion_error{
              .detail
              = mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
         {mk_unicode<char16_t>({0xDC00, 0xDC01},                 u""),
          unicode_conversion_error{
              .detail
              = mk_unexpected_low_surrogate(u'\xDC00', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, u""     },
     };
     initializer_list<tuple<u32string, unicode_conversion_error, u32string>> invalid_u32_errors = {
@@ -2869,67 +2847,67 @@ std::vector<std::tuple<
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\xD800', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, U""  },
         {mk_unicode<char32_t>({0xDBFF},                    U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\xDBFF', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, U""  },
         {mk_unicode<char32_t>({0xDC00},                    U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\xDC00', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, U""  },
         {mk_unicode<char32_t>({0xDFFF},                    U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\xDFFF', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, U""  },
         {mk_unicode<char32_t>({0x0041, 0x0042, 0xD800},    U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\xD800', same_as<CharT, wchar_t>),
-             .character_index     = 2
+             .character_index = 2
          }, U"AB"},
         {mk_unicode<char32_t>({0x0041, 0xD800, 0x0042},    U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\xD800', same_as<CharT, wchar_t>),
-             .character_index     = 1
+             .character_index = 1
          }, U"A" },
         {mk_unicode<char32_t>({0x11'0000},                 U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\x110000', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, U""  },
         {mk_unicode<char32_t>({0x20'0000},                 U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\x200000', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, U""  },
         {mk_unicode<char32_t>({0xFFFF'FFFF},               U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\xFFFFFFFF', same_as<CharT, wchar_t>),
-             .character_index     = 0
+             .character_index = 0
          }, U""  },
         {mk_unicode<char32_t>({0x0041, 0x0042, 0x11'0000}, U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\x110000', same_as<CharT, wchar_t>),
-             .character_index     = 2
+             .character_index = 2
          }, U"AB"},
         {mk_unicode<char32_t>({0x0041, 0x11'0000, 0x0042}, U""),
          unicode_conversion_error{
              .detail
              = mk_invalid_utf32_code_point(U'\x110000', same_as<CharT, wchar_t>),
-             .character_index     = 1
+             .character_index = 1
          }, U"A" },
     };
     vector<tuple<
@@ -3324,9 +3302,9 @@ inline void
 
                 // Incrmeent iterator to the next code point for hte
                 // next test.
-                to_optional(next_char32_and_increment_iterator(
+                ( void ) next_char32_and_increment_iterator(
                     current_iterator, end_iterator
-                ));
+                );
             }
         };
         // Run all string tests but without single char, or c string.
@@ -3588,7 +3566,7 @@ inline void
         {
             auto current_iterator  = std::begin(input_argument);
             auto end_iterator      = std::end(input_argument);
-            current_iterator += static_cast<std::ptrdiff_t>(idx);
+            current_iterator      += static_cast<std::ptrdiff_t>(idx);
 
             auto res = next_char32(current_iterator, end_iterator);
             if (res.has_value())
@@ -3746,13 +3724,11 @@ std::vector<std::tuple<
             // truncated sequence at offset 0
             {mk_unicode<char8_t>({0xC2}),
              0, mk_next_forward_error(mk_truncated_sequence(
-                 {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-             1
+                 {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'}, 1
              ))},
             {mk_unicode<char8_t>({0xE2}),
              0, mk_next_forward_error(mk_truncated_sequence(
-                 {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-             1
+                 {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'}, 1
              ))},
             {mk_unicode<char8_t>({0xE2, 0x80}),
              0, mk_next_forward_error(mk_truncated_sequence(
@@ -3764,8 +3740,7 @@ std::vector<std::tuple<
              ))},
             {mk_unicode<char8_t>({0xF0}),
              0, mk_next_forward_error(mk_truncated_sequence(
-                 {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
-             1
+                 {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'}, 1
              ))},
             {mk_unicode<char8_t>({0xF0, 0x90}),
              0, mk_next_forward_error(mk_truncated_sequence(
@@ -3786,8 +3761,7 @@ std::vector<std::tuple<
             // truncated sequence mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC2}),
              1, mk_next_forward_error(mk_truncated_sequence(
-                 {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-             1
+                 {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'}, 1
              ))},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE2, 0x80}),
              2, mk_next_forward_error(mk_truncated_sequence(
@@ -3870,7 +3844,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x80),
                   static_cast<char8_t>(0x20),
                   static_cast<char8_t>(0x00)},
-            3
+             3
              ))},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}),
              3, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -4305,7 +4279,7 @@ inline void
         {
             auto current_iterator  = std::end(input_argument);
             auto end_iterator      = std::begin(input_argument);
-            current_iterator -= static_cast<std::ptrdiff_t>(idx);
+            current_iterator      -= static_cast<std::ptrdiff_t>(idx);
 
             auto res = prev_char32(current_iterator, end_iterator);
             if (res.has_value())
@@ -7549,8 +7523,8 @@ std::vector<std::tuple<
     vector<tuple<unicode_conversion_error, u8string, optional<u8string>>>
         u8_input_output_pairs = {
             {unicode_conversion_error{
-                 .detail              = mk_invalid_leading_byte(char8_t(0xF8)),
-                 .character_index     = 10
+                 .detail          = mk_invalid_leading_byte(char8_t(0xF8)),
+                 .character_index = 10
              }, u8"The 11th code unit (0xF8) in the UTF-8 input "
              u8"passed to the function was found to be an invalid leading "
              u8"byte. A valid leading "
@@ -7566,10 +7540,9 @@ std::vector<std::tuple<
              u8"value, and the function was terminated.", std::nullopt},
             {unicode_conversion_error{
                  .detail = mk_truncated_sequence(
-                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-                     1
+                     {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'}, 1
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8"The 1st code unit (0xC2) in the UTF-8 input (\"A very "
              u8"lo...\") "
              u8"passed to "
@@ -7585,10 +7558,9 @@ std::vector<std::tuple<
              u8"scalar value, and the function was terminated.", u8"A very long string that will be cut off at the end"},
             {unicode_conversion_error{
                  .detail = mk_truncated_sequence(
-                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-                     1
+                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'}, 1
                  ),
-                 .character_index     = 17
+                 .character_index = 17
              }, u8"The 18th code unit (0xE2) in the UTF-8 input (\"... the "
              u8"start\") "
              u8"passed to "
@@ -7605,11 +7577,10 @@ std::vector<std::tuple<
              u8"value, and the function was terminated.", u8"Cutoff at the start"},
             {unicode_conversion_error{
                  .detail = mk_truncated_sequence(
-                     { static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0' },
-                     1
+                     {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'}, 1
                  ),
-                 .character_index     = 14
-             },  u8"The 15th code unit (0xF0) in the UTF-8 input (\"...    in "
+                 .character_index = 14
+             }, u8"The 15th code unit (0xF0) in the UTF-8 input (\"...    in "
              u8"the "
              u8"middle...\") "
              u8"passed to "
@@ -7632,7 +7603,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 8
+                 .character_index = 8
              }, u8"The 9th and 10th code units ([0xE2, 0x80]) in the UTF-8 "
              u8"input "
              u8"(\"maximum size12345\") "
@@ -7654,7 +7625,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 8
+                 .character_index = 8
              }, u8"The 9th and 10th code units ([0xF0, 0x90]) in the UTF-8 "
              u8"input "
              u8"(\"maximum sizé12345\") "
@@ -7676,7 +7647,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 13th code units ([0xF0, 0x90, 0x80]) in the "
              u8"UTF-8 input (\"éééééééééééééé...\") passed to the function "
              u8"form the start of a four-byte sequence. However, the input "
@@ -7695,7 +7666,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      2
                  ),
-                 .character_index     = 20
+                 .character_index = 20
              }, u8"The 21st and 22nd code units ([0xC2, 0x20]) in the UTF-8 "
              u8"input "
              u8"(\"...ééééééééééééééééé...\") "
@@ -7720,7 +7691,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 13th code units ([0xE2, 0x20, 0x80]) in the "
              u8"UTF-8 input "
              u8"(\"... \\xE2\\x80 \\xE2\\x80 hello\") passed "
@@ -7747,7 +7718,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 0
+                 .character_index = 0
              }, u8"The 1st to 3rd code units ([0xE2, 0x80, 0x20]) in the "
              u8"UTF-8 input (\"hello\\xE2\\x80 \\xE2\\x80 ...\") passed to "
              u8"the "
@@ -7774,7 +7745,7 @@ std::vector<std::tuple<
                       u8'\0'},
                      3
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 13th code units ([0xE2, 0x20, 0x21]) in the "
              u8"UTF-8 input (\"...\\xC3 superb owls hello\") passed to the "
              u8"function form "
@@ -7801,7 +7772,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80)},
                      4
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x80, "
              u8"0x80]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form the start of a four-byte sequence. The "
@@ -7826,7 +7797,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80)},
                      4
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x90, 0x20, "
              u8"0x80]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form the start of a four-byte sequence. The third "
@@ -7850,7 +7821,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20)},
                      4
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x90, 0x80, "
              u8"0x20]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form the start of a four-byte sequence. The "
@@ -7874,7 +7845,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80)},
                      4
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x21, "
              u8"0x80]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form the start of a four-byte sequence. The "
@@ -7898,7 +7869,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x21)},
                      4
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x90, 0x20, "
              u8"0x21]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form the start of a four-byte sequence. The third "
@@ -7921,7 +7892,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x21)},
                      4
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x80, "
              u8"0x21]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form the start of a four-byte sequence. The "
@@ -7945,7 +7916,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x22)},
                      4
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x21, "
              u8"0x22]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form the start of a four-byte sequence. The "
@@ -7970,7 +7941,7 @@ std::vector<std::tuple<
                      2,
                      static_cast<char32_t>(0x0)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th and 12th code units ([0xC0, 0x80]) in the UTF-8 "
              u8"input "
              u8"(\"<string>\") "
@@ -7998,7 +7969,7 @@ std::vector<std::tuple<
                      3,
                      static_cast<char32_t>(0x0)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 13th code units ([0xE0, 0x80, 0x80]) in the "
              u8"UTF-8 input (\"<string>\") passed to the function form a "
              u8"three-byte sequence encoding U+0000. This is an overlong "
@@ -8023,7 +7994,7 @@ std::vector<std::tuple<
                      3,
                      static_cast<char32_t>(0x7FF)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 13th code units ([0xE0, 0x9F, 0xBF]) in the "
              u8"UTF"
              u8"-8 input (\"<string>\") passed to the function form a "
@@ -8048,7 +8019,7 @@ std::vector<std::tuple<
                      4,
                      static_cast<char32_t>(0x0)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x80, 0x80, "
              u8"0x80]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form a four-byte sequence encoding U+0000. This "
@@ -8074,7 +8045,7 @@ std::vector<std::tuple<
                      4,
                      static_cast<char32_t>(0x3F)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x80, 0x80, "
              u8"0xBF]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form a four-byte sequence encoding U+003F. This "
@@ -8100,7 +8071,7 @@ std::vector<std::tuple<
                      4,
                      static_cast<char32_t>(0x0FFF)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x80, 0xBF, "
              u8"0xBF]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form a four-byte sequence encoding U+0FFF. "
@@ -8126,7 +8097,7 @@ std::vector<std::tuple<
                      3,
                      static_cast<char32_t>(0xD800)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 13th code units ([0xED, 0xA0, 0x80]) in the "
              u8"UTF-8 input (\"<string>\") passed to the function form a "
              u8"three-byte sequence encoding U+D800. However, U+D800 falls "
@@ -8150,7 +8121,7 @@ std::vector<std::tuple<
                      4,
                      static_cast<char32_t>(0x11'0000)
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th to 14th code units ([0xF4, 0x90, 0x80, "
              u8"0x80]) in the UTF-8 input (\"<string>\") passed to the "
              u8"function form a four-byte sequence encoding U+110000. "
@@ -8171,7 +8142,7 @@ std::vector<std::tuple<
                  .detail = mk_high_surrogate_then_end_of_stream(
                      static_cast<char16_t>(0xD800), false
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0xD800) in the UTF-16 input "
              u8"(\"hello\") "
              u8"passed to the function is a high surrogate, "
@@ -8190,7 +8161,7 @@ std::vector<std::tuple<
                  .detail = mk_high_surrogate_then_end_of_stream(
                      static_cast<char16_t>(0xD800), true
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0xD800) in the UTF-16 input (encoded "
              u8"using "
              u8"wchar_t) passed to the function is a high surrogate, "
@@ -8211,7 +8182,7 @@ std::vector<std::tuple<
                      static_cast<char16_t>(0xD800),
                      false
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th and 12th code units ([0xDBFF, 0xD800]) in the "
              u8"UTF-16 "
              u8"input (\"\\uD800\") passed to the function form the "
@@ -8233,7 +8204,7 @@ std::vector<std::tuple<
                      static_cast<char16_t>(0xD800),
                      true
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th and 12th code units ([0xDBFF, 0xD800]) in the "
              u8"UTF-16 "
              u8"input (\"<string>\", encoded using wchar_t) passed to "
@@ -8255,7 +8226,7 @@ std::vector<std::tuple<
                  .detail = mk_unexpected_low_surrogate(
                      static_cast<char16_t>(0xDC00), false
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0xDC00) in the UTF-16 input (\"<"
              u8"string>\") passed to "
              u8"the function is a low surrogate. Low "
@@ -8271,7 +8242,7 @@ std::vector<std::tuple<
                  .detail = mk_unexpected_low_surrogate(
                      static_cast<char16_t>(0xDC00), true
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0xDC00) in the UTF-16 input (\"<"
              u8"string>\", encoded using "
              u8"wchar_t) passed to the function is a low "
@@ -8291,7 +8262,7 @@ std::vector<std::tuple<
                  .detail = mk_invalid_utf32_code_point(
                      static_cast<char32_t>(0xD800), false
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0xD800) in the UTF-32 input "
              u8"(\"\\uD800\") "
              u8"passed to "
@@ -8311,7 +8282,7 @@ std::vector<std::tuple<
                  .detail = mk_invalid_utf32_code_point(
                      static_cast<char32_t>(0x11'0000), false
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0x110000) in the UTF-32 input (\"<"
              u8"string>\") passed to "
              u8"the function decodes to U+110000. However, "
@@ -8330,7 +8301,7 @@ std::vector<std::tuple<
                  .detail = mk_invalid_utf32_code_point(
                      static_cast<char32_t>(0xD800), true
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0xD800) in the UTF-32 input (\"<"
              u8"string>\", encoded using "
              u8"wchar_t) passed to the function decodes to "
@@ -8351,7 +8322,7 @@ std::vector<std::tuple<
                  .detail = mk_invalid_utf32_code_point(
                      static_cast<char32_t>(0x11'0000), true
                  ),
-                 .character_index     = 10
+                 .character_index = 10
              }, u8"The 11th code unit (0x110000) in the UTF-32 input (\"<"
              u8"string>\", encoded using "
              u8"wchar_t) passed to the function decodes to "
@@ -8652,7 +8623,7 @@ std::vector<std::tuple<
                  U'😂',                         {static_cast<char16_t>(0xD83D), static_cast<char16_t>(0xDE02)},
              16, 2,
              true
-             ),  u8"The 17th and 18th code units ([0xD83D, 0xDE02]) "
+             ), u8"The 17th and 18th code units ([0xD83D, 0xDE02]) "
              u8"in the UTF-16 input (encoded using wchar_t) passed to "
              u8"the "
              u8"function encode the Unicode scalar "
@@ -8665,12 +8636,12 @@ std::vector<std::tuple<
              u8"U+1F602 falls outside this range, it cannot be represented "
              u8"as "
              u8"ASCII, "
-             u8"and the function was terminated.",  std::nullopt                         },
+             u8"and the function was terminated.", std::nullopt                         },
             {mk_to_ascii_non_ascii_character_found_from_utf16(
                  U'😂',                         {static_cast<char16_t>(0xD83D), static_cast<char16_t>(0xDE02)},
              16, 2,
              true
-             ),  u8"The 17th and 18th code units ([0xD83D, 0xDE02]) "
+             ), u8"The 17th and 18th code units ([0xD83D, 0xDE02]) "
              u8"in the UTF-16 input (\"... to the largest   ...\", encoded "
              u8"using wchar_t) passed to "
              u8"the "
@@ -8684,13 +8655,12 @@ std::vector<std::tuple<
              u8"U+1F602 falls outside this range, it cannot be represented "
              u8"as "
              u8"ASCII, "
-             u8"and the function was terminated.",  u" Welcome to the largest    "       },
+             u8"and the function was terminated.", u" Welcome to the largest    "       },
     };
     vector<tuple<unicode_to_ascii_error, u8string, optional<u32string>>>
         u32_input_output_pairs = {
-            {mk_to_ascii_non_ascii_character_found_from_utf32(
-                 U'é',                          16, false
-             ), u8"The 17th code unit (0x000000E9) "
+            {mk_to_ascii_non_ascii_character_found_from_utf32(U'é',  16, false),
+             u8"The 17th code unit (0x000000E9) "
              u8"in the UTF-32 input (\"...Welcome to the la...\") passed "
              u8"to "
              u8"the "
@@ -8704,9 +8674,9 @@ std::vector<std::tuple<
              u8"U+00E9 falls outside this range, it cannot be represented "
              u8"as "
              u8"ASCII, "
-             u8"and the function was terminated.", U"        Welcome to the largest    "},
+             u8"and the function was terminated.",                                                                                        U"        Welcome to the largest    "},
             {mk_to_ascii_non_ascii_character_found_from_utf32(
-                 static_cast<char32_t>(0x00A0), 16, false
+                 static_cast<char32_t>(0x00A0),         16, false
              ), u8"The 17th code unit (0x000000A0) "
              u8"in the UTF-32 input (\"...Welcome to the la...\") "
              u8"passed to "
@@ -8722,9 +8692,8 @@ std::vector<std::tuple<
              u8"represented as "
              u8"ASCII, "
              u8"and the function was terminated.", U"        Welcome to the largest    "},
-            {mk_to_ascii_non_ascii_character_found_from_utf32(
-                 U'😂',                         16, true
-             ),  u8"The 17th code unit (0x0001F602) "
+            {mk_to_ascii_non_ascii_character_found_from_utf32(U'😂', 16, true),
+             u8"The 17th code unit (0x0001F602) "
              u8"in the UTF-32 input (encoded using wchar_t) passed to "
              u8"the "
              u8"function encodes the Unicode scalar "
@@ -8737,10 +8706,9 @@ std::vector<std::tuple<
              u8"U+1F602 falls outside this range, it cannot be represented "
              u8"as "
              u8"ASCII, "
-             u8"and the function was terminated.",  std::nullopt                         },
-            {mk_to_ascii_non_ascii_character_found_from_utf32(
-                 U'😂',                         16, true
-             ),  u8"The 17th code unit (0x0001F602) "
+             u8"and the function was terminated.",                                                                                        std::nullopt                         },
+            {mk_to_ascii_non_ascii_character_found_from_utf32(U'😂', 16, true),
+             u8"The 17th code unit (0x0001F602) "
              u8"in the UTF-32 input (\"...Welcome to the la...\", encoded "
              u8"using wchar_t) passed to "
              u8"the "
@@ -8754,7 +8722,7 @@ std::vector<std::tuple<
              u8"U+1F602 falls outside this range, it cannot be represented "
              u8"as "
              u8"ASCII, "
-             u8"and the function was terminated.",  U"        Welcome to the largest    "},
+             u8"and the function was terminated.",                                                                                        U"        Welcome to the largest    "},
     };
     vector<
         tuple<unicode_to_ascii_error, u8string, optional<basic_string<CharT>>>>
