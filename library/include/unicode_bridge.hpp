@@ -692,8 +692,8 @@ public:
          * Uses:
          * - detail.u8_code_points (index 0, indexes {0,1}, or indexes
          * {0,1,2}).
-         * - detail.auxiliary_data. A truncated_sequence_sub_error value,
-         * cast to std::uint8_t.
+         * - detail.auxillery_data. The number of bytes found (1 to 3). The
+         * number expected comes from the leading byte.
          */
         truncated_sequence,
         /*!
@@ -706,8 +706,9 @@ public:
          *
          * Uses:
          * - detail.u8_code_points (from indexes {0,1} up to {0,1,2,3}).
-         * - detail.auxiliary_data. An invalid_continuation_byte_sub_error
-         * value, cast to std::uint8_t.
+         * - detail.auxillery_data. The sequence's length (2 to 4), as given by
+         * the leading byte. The invalid bytes are the ones after the leading
+         * byte that are not continuation bytes.
          */
         invalid_continuation_byte,
         // ---- UTF-16 Errors ----
@@ -760,42 +761,6 @@ public:
          * own code describes the error.
          */
         generic_error,
-    };
-    /*!
-     * @brief The details of a truncated_sequence error.
-     *
-     * The values are named expected_N_found_M, where N is the number of bytes
-     * the leading byte requires, and M is the number of bytes found.
-     */
-    enum class truncated_sequence_sub_error : uint8_t
-    {
-        expected_2_found_1,
-        expected_3_found_1,
-        expected_3_found_2,
-        expected_4_found_1,
-        expected_4_found_2,
-        expected_4_found_3
-    };
-    /*!
-     * @brief The details of an invalid_continuation_byte error.
-     *
-     * The values are named size_X_invalid_indexes_Y, where X is the number of
-     * bytes the leading byte requires, and Y lists the positions of the
-     * invalid continuation bytes (the leading byte is index 0).
-     */
-    enum class invalid_continuation_byte_sub_error : uint8_t
-    {
-        size_2_invalid_indexes_1,
-        size_3_invalid_indexes_1,
-        size_3_invalid_indexes_2,
-        size_3_invalid_indexes_1_2,
-        size_4_invalid_indexes_1,
-        size_4_invalid_indexes_2,
-        size_4_invalid_indexes_3,
-        size_4_invalid_indexes_1_2,
-        size_4_invalid_indexes_1_3,
-        size_4_invalid_indexes_2_3,
-        size_4_invalid_indexes_1_2_3,
     };
 public:
     //! Internal enum which represents the type of error.
@@ -3296,206 +3261,99 @@ forward_scan_unicode_error::message(
     break;
     case truncated_sequence:
     {
-        static constexpr tuple<uint8_t, uint8_t, const char8_t*>
-            truncated_sequence_byte_table[] = {
-                { 2,
-                 1, u8" was found to be a valid leading byte, indicating the "
-                 u8"start of a two-byte sequence. However, the input ended "
-                 u8"after the first code unit — one continuation byte was "
-                 u8"expected but was not present. As the sequence is "
-                 u8"incomplete, it " }, //
-            // case 0
-            { 3,
-             1, u8" was found to be a valid leading byte, indicating "
-             u8"the "
-             u8"start of a three-byte sequence. However, the input "
-             u8"ended "
-             u8"after the first code unit — two continuation bytes "
-             u8"were "
-             u8"expected but none were present. As the sequence is "
-             u8"incomplete, it " }, //   case 1
-            { 3,
-             2, u8" form the start of a three-byte sequence. However, "
-             u8"the "
-             u8"input ended after the second code unit — one "
-             u8"further "
-             u8"continuation byte was expected but was not present. "
-             u8"As "
-             u8"the sequence is incomplete, it " }, // case 2
-            { 4,
-             1, u8" was found to be a valid leading byte, indicating the "
-             u8"start of a four-byte sequence. However, the input "
-             u8"ended "
-             u8"after the first code unit — three continuation bytes "
-             u8"were "
-             u8"expected but none were present. As the sequence is "
-             u8"incomplete, it " }, //
-            // case 3
-            { 4,
-             2, u8" form the start of a four-byte sequence. However, "
-             u8"the "
-             u8"input ended after the second code unit — two "
-             u8"further "
-             u8"continuation bytes were expected but none were "
-             u8"present. As "
-             u8"the sequence is incomplete, it " }, // case 4
-            { 4,
-             3, u8" form the start of a four-byte sequence. However, the "
-             u8"input ended after the third code unit — one further "
-             u8"continuation byte was expected but was not present. As "
-             u8"the sequence is incomplete, it " }, // case 5
-        };
-        const auto& [expected_code_points, code_points_encountered, error_str]
-            = truncated_sequence_byte_table[detail.auxiliary_data
-            ];
-        utf8_begin_str(
-            chars_to_hex(u8_code_points, code_points_encountered),
-            code_points_encountered
+        // auxillery_data is the number of bytes found; the leading byte gives
+                // the number expected.
+            const size_t found = detail.auxiliary_data;
+        const size_t expected = utf8_sequence_length(u8_code_points[0]);
+        const size_t missing = expected - found;
+        constexpr const char8_t* sequence_sizes[] = { u8"two", u8"three", u8"four" };
+        constexpr const char8_t* ordinals[]
+             = { u8"first", u8"second", u8"third" };
+        constexpr const char8_t* counts[] = { u8"one", u8"two", u8"three" };
+        utf8_begin_str(chars_to_hex(u8_code_points, found), found);
+        msg.append(
+            found == 1 ? u8" was found to be a valid leading byte, indicating "
+             u8"the start of a "
+             : u8" form the start of a "
+             );
+        msg.append(sequence_sizes[expected - 2]);
+        msg.append(u8"-byte sequence. However, the input ended after the ");
+        msg.append(ordinals[found - 1]);
+        msg.append(u8" code unit — ");
+        msg.append(counts[missing - 1]);
+        msg.append(found == 1 ? u8"" : u8" further");
+        msg.append(
+            missing == 1 ? u8" continuation byte was expected but was not "
+             u8"present."
+             : u8" continuation bytes were expected but none were "
+             u8"present."
         );
-        msg.append(error_str);
+        msg.append(u8" As the sequence is incomplete, it ");
         msg.append(ending_msg());
     }
     break;
     case invalid_continuation_byte:
     {
-        static constexpr tuple<
-            uint8_t,
-            array<size_t, 3>,
-            size_t,
-            const char8_t*,
-            const char8_t*,
-            const char8_t*>
-            continuation_byte_error_table[] = {
-                { 2,
-                 { 1, 0, 0 },
-                 1, u8" form the start of a two-byte sequence. The second "
-                 u8"code "
-                 u8"unit (",                  u8") was expected to be a continuation byte, but was not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",                  u8" falls outside this range, the sequence " }, // case 0
-                { 3,
-                 { 1, 0, 0 },
-                 1, u8" form the start of a three-byte sequence. The second "
-                 u8"code "
-                 u8"unit (",                  u8") was expected to be a continuation byte, but was not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",                  u8" falls outside this range, the sequence " }, // case 1
-                { 3,
-                 { 2, 0, 0 },
-                 1, u8" form the start of a three-byte sequence. The third "
-                 u8"code "
-                 u8"unit (",                  u8") was expected to be a continuation byte, but was not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",                  u8" falls outside this range, the sequence " }, // case 2
-                { 3,
-                 { 1, 2, 0 },
-                 2, u8" form the start of a three-byte sequence. The second "
-                 u8"and "
-                 u8"third code units (",      u8") were expected to be continuation bytes, but were not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",      u8"both are outside this range, the sequence " }, // case 3
-                { 4,
-                 { 1, 0, 0 },
-                 1, u8" form the start of a four-byte sequence. The second "
-                 u8"code "
-                 u8"unit (",                  u8") was expected to be a continuation byte, but was not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",                  u8" falls outside this range, the sequence " }, // case 4
-                { 4,
-                 { 2, 0, 0 },
-                 1, u8" form the start of a four-byte sequence. The third "
-                 u8"code "
-                 u8"unit (",                  u8") was expected to be a continuation byte, but was not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",                  u8" falls outside this range, the sequence " }, // case 5
-                { 4,
-                 { 3, 0, 0 },
-                 1, u8" form the start of a four-byte sequence. The fourth "
-                 u8"code "
-                 u8"unit (",                  u8") was expected to be a continuation byte, but was not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",                  u8" falls outside this range, the sequence " }, // case 6
-                { 4,
-                 { 1, 2, 0 },
-                 2, u8" form the start of a four-byte sequence. The second "
-                 u8"and "
-                 u8"third code units (",      u8") were expected to be continuation bytes, but were not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",      u8"both are outside this range, the sequence " }, // case 7
-                { 4,
-                 { 1, 3, 0 },
-                 2, u8" form the start of a four-byte sequence. The second "
-                 u8"and "
-                 u8"fourth code units (",     u8") were expected to be continuation bytes, but were not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",     u8"both are outside this range, the sequence " }, // case 8
-                { 4,
-                 { 2, 3, 0 },
-                 2, u8" form the start of a four-byte sequence. The third and "
-                 u8"fourth code units (",     u8") were expected to be continuation bytes, but were not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ",     u8"both are outside this range, the sequence " }, // case 9
-                { 4,
-                 { 1, 2, 3 },
-                 3, u8" form the start of a four-byte sequence. The second, "
-                 u8"third "
-                 u8"and fourth code units (", u8") were expected to be continuation bytes, but were not "
-                 u8"— a "
-                 u8"valid continuation byte must be inclusively between "
-                 u8"0x80 "
-                 u8"and 0xBF. As ", u8"all three are outside this range, the sequence "
-                }, // case 10
-        };
-
-        const auto& [expected_code_point_size, invalid_code_point_indexes, numb_invalid_code_points, str_1, str_2, str_3]
-            = continuation_byte_error_table[detail.auxiliary_data
-            ];
+        // auxillery_data is the sequence's length. Every byte after the
+                // leading byte that is not a continuation byte is invalid.
+            const size_t             sequence_size = detail.auxiliary_data;
+        constexpr const char8_t* sequence_sizes[] = { u8"two", u8"three", u8"four" };
+        constexpr const char8_t* ordinals[]
+             = { u8"first", u8"second", u8"third", u8"fourth" };
+        array<size_t, 3> invalid_indexes{};
+        size_t           n_invalid{ 0 };
+        for (size_t idx{ 1 }; idx < sequence_size; ++idx)
+             {
+            if (not is_utf8_continuation_byte(u8_code_points[idx]))
+                 {
+                invalid_indexes[n_invalid++] = idx;
+                }
+             }
+         u8string invalid_positions;
         u8string invalid_code_points;
-        for (size_t idx{ 0 }; idx < numb_invalid_code_points; ++idx)
+        for (size_t idx{ 0 }; idx < n_invalid; ++idx)
         {
-            const auto& invalid_code_point_index{ invalid_code_point_indexes[idx]
-            };
             if (idx > 0)
             {
-                const bool is_last = (idx + 1 == numb_invalid_code_points);
-                invalid_code_points.append(is_last ? u8" and " : u8", ");
+                const char8_t* separator
+                     = (idx + 1 == n_invalid) ? u8" and " : u8", ";
+                invalid_positions.append(separator);
+                invalid_code_points.append(separator);
             }
+            invalid_positions.append(ordinals[invalid_indexes[idx]]);
             invalid_code_points.append(make_hex_from_char<
                 true,
                 hex_padding::full_width,
                 str_prefix::zero_x>(
-                    u8_code_points[invalid_code_point_index]
+                    u8_code_points[invalid_indexes[idx]]
                 ));
         }
         utf8_begin_str(
-            chars_to_hex(u8_code_points, expected_code_point_size),
-            expected_code_point_size
+            chars_to_hex(u8_code_points, sequence_size), sequence_size
         );
-        msg.append(str_1);
+        msg.append(u8" form the start of a ");
+        msg.append(sequence_sizes[sequence_size - 2]);
+        msg.append(u8"-byte sequence. The ");
+        msg.append(invalid_positions);
+        msg.append(n_invalid == 1 ? u8" code unit (" : u8" code units (");
         msg.append(invalid_code_points);
-        msg.append(str_2);
-        msg.append(numb_invalid_code_points == 1 ? invalid_code_points : u8"");
-        msg.append(str_3);
+        msg.append(
+            n_invalid == 1
+             ? u8") was expected to be a continuation byte, but was not — "
+             : u8") were expected to be continuation bytes, but were not — "
+             );
+        msg.append(u8"a valid continuation byte must be inclusively between "
+             u8"0x80 and 0xBF. As ");
+        if (n_invalid == 1)
+             {
+            msg.append(invalid_code_points);
+            msg.append(u8" falls");
+            }
+         else
+             {
+            msg.append(n_invalid == 2 ? u8"both are" : u8"all three are");
+            }
+         msg.append(u8" outside this range, the sequence ");
         msg.append(ending_msg());
     }
     break;
@@ -6720,19 +6578,12 @@ constexpr std::conditional_t<
                 {
                     if constexpr (Return_Reason)
                     {
-                        static constexpr uint8_t sub_error_offsets[] = { 0, 1, 3 };
-                        const auto               sub_error
-                            = static_cast<forward_scan_unicode_error::
-                            truncated_sequence_sub_error>(
-                                sub_error_offsets[code_point_size - 2]
-                                + (code_units_processed_remaining - 1)
-                                );
                         return unexpected(forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                             truncated_sequence, .detail = basic_unicode_error{
                                 .u8_code_points = u8_units_to_arr(
                                     local_iterator, code_units_processed_remaining
                                 ),
-                                .auxiliary_data = std::to_underlying(sub_error),
+                                .auxiliary_data = static_cast<uint8_t>(code_units_processed_remaining),
                                 .character_type = character_type_enum::utf8
                             } });
                     }
@@ -6749,75 +6600,13 @@ constexpr std::conditional_t<
                     {
                         if constexpr (Return_Reason)
                         {
-                            using enum forward_scan_unicode_error::
-                                invalid_continuation_byte_sub_error;
-                            forward_scan_unicode_error::
-                                invalid_continuation_byte_sub_error sub_error
-                                = size_2_invalid_indexes_1;
-                            switch (code_point_size)
-                            {
-                            case 2:
-                                sub_error = size_2_invalid_indexes_1;
-                                break;
-                            case 3:
-                                sub_error = (idx == 0)
-                                    ? (not is_utf8_continuation_byte(
-                                        *std::next(local_iterator)
-                                    )
-                                        ? size_3_invalid_indexes_1_2
-                                        : size_3_invalid_indexes_1)
-                                    : size_3_invalid_indexes_2;
-                                break;
-                            case 4:
-                                switch (idx)
-                                {
-                                case 0:
-                                {
-                                    const bool third_invalid
-                                        = not is_utf8_continuation_byte(
-                                            *std::next(local_iterator)
-                                        );
-                                    const bool fourth_invalid
-                                        = not is_utf8_continuation_byte(
-                                            *std::next(local_iterator, 2)
-                                        );
-                                    if (third_invalid && fourth_invalid)
-                                    {
-                                        sub_error = size_4_invalid_indexes_1_2_3;
-                                    }
-                                    else if (third_invalid)
-                                    {
-                                        sub_error = size_4_invalid_indexes_1_2;
-                                    }
-                                    else if (fourth_invalid)
-                                    {
-                                        sub_error = size_4_invalid_indexes_1_3;
-                                    }
-                                    else
-                                    {
-                                        sub_error = size_4_invalid_indexes_1;
-                                    }
-                                }
-                                break;
-                                case 1:
-                                    sub_error = not is_utf8_continuation_byte(
-                                        *std::next(local_iterator)
-                                    )
-                                        ? size_4_invalid_indexes_2_3
-                                        : size_4_invalid_indexes_2;
-                                    break;
-                                default:
-                                    sub_error = size_4_invalid_indexes_3;
-                                }
-                                break;
-                            }
                             return unexpected(forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                                 invalid_continuation_byte, .detail = basic_unicode_error{
                             .u8_code_points = u8_units_to_arr(
                                         iterator_arg,
                                         code_point_size
                                     ),
-                            .auxiliary_data = std::to_underlying(sub_error),
+                            .auxiliary_data = static_cast<uint8_t>(code_point_size),
                             .character_type = character_type_enum::utf8
                                 } });
                         }

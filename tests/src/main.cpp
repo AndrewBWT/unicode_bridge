@@ -563,8 +563,7 @@ inline unicode_bridge::forward_scan_unicode_error
 inline unicode_bridge::forward_scan_unicode_error
     mk_truncated_sequence(
         const std::array<char8_t, 4>& chars_arg,
-        const unicode_bridge::forward_scan_unicode_error::
-            truncated_sequence_sub_error sub_error_arg
+        const std::uint8_t            n_bytes_found_arg
     )
 {
     using namespace unicode_bridge;
@@ -572,15 +571,14 @@ inline unicode_bridge::forward_scan_unicode_error
         .error_code = forward_scan_unicode_error::
             forward_scan_unicode_error_code::truncated_sequence,
         .detail
-        = basic_unicode_error{.u8_code_points = chars_arg, .auxiliary_data = std::to_underlying(sub_error_arg), .character_type = character_type_enum::utf8}
+        = basic_unicode_error{.u8_code_points = chars_arg, .auxiliary_data = n_bytes_found_arg, .character_type = character_type_enum::utf8}
     };
 }
 
 inline unicode_bridge::forward_scan_unicode_error
     mk_invalid_continuation_byte(
         const std::array<char8_t, 4>& u8_code_points_arg,
-        const unicode_bridge::forward_scan_unicode_error::
-            invalid_continuation_byte_sub_error sub_error_enum_arg
+        const std::uint8_t            sequence_size_arg
     ) noexcept
 {
     using namespace unicode_bridge;
@@ -588,7 +586,7 @@ inline unicode_bridge::forward_scan_unicode_error
         .error_code = forward_scan_unicode_error::
             forward_scan_unicode_error_code::invalid_continuation_byte,
         .detail
-        = basic_unicode_error{.u8_code_points = u8_code_points_arg, .auxiliary_data = std::to_underlying(sub_error_enum_arg), .character_type = character_type_enum::utf8}
+        = basic_unicode_error{.u8_code_points = u8_code_points_arg, .auxiliary_data = sequence_size_arg, .character_type = character_type_enum::utf8}
     };
 }
 
@@ -1168,16 +1166,14 @@ std::vector<std::tuple<
              mk_to_ascii_invalid_unicode_character(
                  0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_2_found_1
+             1
                  )
              ), ""},
             {mk_unicode<char8_t>({0xE2}),
              mk_to_ascii_invalid_unicode_character(
                  0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_1
+             1
                  )
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x80}),
@@ -1187,16 +1183,14 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       u8'\0',
                       u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_2
+             2
                  )
              ), ""},
             {mk_unicode<char8_t>({0xF0}),
              mk_to_ascii_invalid_unicode_character(
                  0, mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_1
+             1
                  )
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90}),
@@ -1206,8 +1200,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       u8'\0',
                       u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_2
+             2
                  )
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
@@ -1217,8 +1210,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
                       u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_3
+             3
                  )
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x80}, u8"hello"),
@@ -1228,9 +1220,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       u8'h',
                       u8'\0'},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_2
+             3
                  )
              ), ""},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90}, u8"def"),
@@ -1240,9 +1230,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       u8'd',
                       u8'e'},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_2_3
+             4
                  )
              ), "abc"},
             {mk_unicode<char8_t>({0xC2, 0x00}, u8"hello"),
@@ -1252,9 +1240,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x00),
                       u8'\0',
                       u8'\0'},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_2_invalid_indexes_1
+             2
                  )
              ), ""},
             {mk_unicode<char8_t>({0xC2, 0x20}, u8"hello"),
@@ -1264,9 +1250,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       u8'\0',
                       u8'\0'},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_2_invalid_indexes_1
+             2
                  )
              ), ""},
             {mk_unicode<char8_t>({0xC2, 0xC0}, u8"hello"),
@@ -1276,9 +1260,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0xC0),
                       u8'\0',
                       u8'\0'},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_2_invalid_indexes_1
+             2
                  )
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x80, 0x20}, u8"hello"),
@@ -1288,9 +1270,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
                       u8'\0'},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_2
+             3
                  )
              ), ""},
             {mk_unicode<char8_t>({0xE2, 0x20, 0x80}, u8"hello"),
@@ -1300,10 +1280,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       u8'\0'},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_1
-                 )
+            3)
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x20, 0x80}, u8"hello"),
              mk_to_ascii_invalid_unicode_character(
@@ -1312,9 +1289,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80)},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_2
+             4
                  )
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}, u8"hello"),
@@ -1324,9 +1299,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20)},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_3
+             4
                  )
              ), ""},
             {mk_unicode<char8_t>({0xF0, 0x20, 0x80, 0x80}, u8"hello"),
@@ -1336,9 +1309,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80)},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_1
+             4
                  )
              ), ""},
             {mk_unicode<char8_t>({0xC0, 0x80}, u8"hello"),
@@ -2486,8 +2457,7 @@ std::vector<std::tuple<
              unicode_conversion_error{
                  .detail = mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_2_found_1
+                     1
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2495,8 +2465,7 @@ std::vector<std::tuple<
              unicode_conversion_error{
                  .detail = mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_1
+                     1
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2507,8 +2476,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       u8'\0',
                       u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_2
+                     2
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2516,8 +2484,7 @@ std::vector<std::tuple<
              unicode_conversion_error{
                  .detail = mk_truncated_sequence(
                      {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_1
+                     1
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2528,8 +2495,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       u8'\0',
                       u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_2
+                     2
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2540,8 +2506,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
                       u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_3
+                     3
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2552,9 +2517,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       u8'h',
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_2
+                     3
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2565,9 +2528,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       u8'd',
                       u8'e'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_2_3
+                     4
                  ),
                  .character_index     = 3
              }, u8"abc"},
@@ -2578,9 +2539,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x00),
                       u8'\0',
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_2_invalid_indexes_1
+                     2
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2591,9 +2550,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       u8'\0',
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_2_invalid_indexes_1
+                     2
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2604,9 +2561,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0xC0),
                       u8'\0',
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_2_invalid_indexes_1
+                     2
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2617,9 +2572,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_2
+                     3
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2630,9 +2583,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_1
+                     3
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2643,9 +2594,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_2
+                     4
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2656,9 +2605,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_3
+                     4
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -2669,9 +2616,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_1
+                     4
                  ),
                  .character_index     = 0
              }, u8""   },
@@ -3643,7 +3588,7 @@ inline void
         {
             auto current_iterator  = std::begin(input_argument);
             auto end_iterator      = std::end(input_argument);
-            current_iterator      += idx;
+            current_iterator += static_cast<std::ptrdiff_t>(idx);
 
             auto res = next_char32(current_iterator, end_iterator);
             if (res.has_value())
@@ -3802,14 +3747,12 @@ std::vector<std::tuple<
             {mk_unicode<char8_t>({0xC2}),
              0, mk_next_forward_error(mk_truncated_sequence(
                  {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_2_found_1
+             1
              ))},
             {mk_unicode<char8_t>({0xE2}),
              0, mk_next_forward_error(mk_truncated_sequence(
                  {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_3_found_1
+             1
              ))},
             {mk_unicode<char8_t>({0xE2, 0x80}),
              0, mk_next_forward_error(mk_truncated_sequence(
@@ -3817,14 +3760,12 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x80),
                   u8'\0',
                   u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_3_found_2
+             2
              ))},
             {mk_unicode<char8_t>({0xF0}),
              0, mk_next_forward_error(mk_truncated_sequence(
                  {static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_4_found_1
+             1
              ))},
             {mk_unicode<char8_t>({0xF0, 0x90}),
              0, mk_next_forward_error(mk_truncated_sequence(
@@ -3832,8 +3773,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x90),
                   u8'\0',
                   u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_4_found_2
+             2
              ))},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
              0, mk_next_forward_error(mk_truncated_sequence(
@@ -3841,15 +3781,13 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x90),
                   static_cast<char8_t>(0x80),
                   u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_4_found_3
+             3
              ))},
             // truncated sequence mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC2}),
              1, mk_next_forward_error(mk_truncated_sequence(
                  {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_2_found_1
+             1
              ))},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE2, 0x80}),
              2, mk_next_forward_error(mk_truncated_sequence(
@@ -3857,8 +3795,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x80),
                   u8'\0',
                   u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_3_found_2
+             2
              ))},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90, 0x80}),
              3, mk_next_forward_error(mk_truncated_sequence(
@@ -3866,8 +3803,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x90),
                   static_cast<char8_t>(0x80),
                   u8'\0'},
-             forward_scan_unicode_error::truncated_sequence_sub_error::
-                     expected_4_found_3
+             3
              ))},
 
             // invalid continuation byte at offset 0
@@ -3877,9 +3813,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x20),
                   static_cast<char8_t>(0x00),
                   static_cast<char8_t>(0x00)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_2_invalid_indexes_1
+             2
              ))},
             {mk_unicode<char8_t>({0xE2, 0x21, 0x80}),
              0, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -3887,9 +3821,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x21),
                   static_cast<char8_t>(0x80),
                   static_cast<char8_t>(0x00)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_3_invalid_indexes_1
+             3
              ))},
             {mk_unicode<char8_t>({0xE2, 0x80, 0x20}),
              0, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -3897,9 +3829,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x80),
                   static_cast<char8_t>(0x20),
                   static_cast<char8_t>(0x00)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_3_invalid_indexes_2
+             3
              ))},
             {mk_unicode<char8_t>({0xF0, 0x20, 0x80, 0x80}),
              0, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -3907,9 +3837,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x20),
                   static_cast<char8_t>(0x80),
                   static_cast<char8_t>(0x80)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_4_invalid_indexes_1
+             4
              ))},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x20, 0x80}),
              0, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -3917,9 +3845,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x90),
                   static_cast<char8_t>(0x20),
                   static_cast<char8_t>(0x80)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_4_invalid_indexes_2
+             4
              ))},
             {mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}),
              0, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -3927,9 +3853,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x90),
                   static_cast<char8_t>(0x80),
                   static_cast<char8_t>(0x20)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_4_invalid_indexes_3
+             4
              ))},
             // invalid continuation byte mid-string
             {u8string(u8"a") + mk_unicode<char8_t>({0xC2, 0x20}),
@@ -3938,9 +3862,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x20),
                   static_cast<char8_t>(0x00),
                   static_cast<char8_t>(0x00)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_2_invalid_indexes_1
+             2
              ))},
             {u8string(u8"ab") + mk_unicode<char8_t>({0xE2, 0x80, 0x20}),
              2, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -3948,9 +3870,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x80),
                   static_cast<char8_t>(0x20),
                   static_cast<char8_t>(0x00)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_3_invalid_indexes_2
+            3
              ))},
             {u8string(u8"abc") + mk_unicode<char8_t>({0xF0, 0x90, 0x80, 0x20}),
              3, mk_next_forward_error(mk_invalid_continuation_byte(
@@ -3958,9 +3878,7 @@ std::vector<std::tuple<
                   static_cast<char8_t>(0x90),
                   static_cast<char8_t>(0x80),
                   static_cast<char8_t>(0x20)},
-             forward_scan_unicode_error::
-                     invalid_continuation_byte_sub_error::
-                         size_4_invalid_indexes_3
+             4
              ))},
             // overlong at offset 0
             {mk_unicode<char8_t>({0xC0, 0x80}),
@@ -4387,7 +4305,7 @@ inline void
         {
             auto current_iterator  = std::end(input_argument);
             auto end_iterator      = std::begin(input_argument);
-            current_iterator      -= idx;
+            current_iterator -= static_cast<std::ptrdiff_t>(idx);
 
             auto res = prev_char32(current_iterator, end_iterator);
             if (res.has_value())
@@ -7649,8 +7567,7 @@ std::vector<std::tuple<
             {unicode_conversion_error{
                  .detail = mk_truncated_sequence(
                      {static_cast<char8_t>(0xC2), u8'\0', u8'\0', u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_2_found_1
+                     1
                  ),
                  .character_index     = 0
              }, u8"The 1st code unit (0xC2) in the UTF-8 input (\"A very "
@@ -7669,8 +7586,7 @@ std::vector<std::tuple<
             {unicode_conversion_error{
                  .detail = mk_truncated_sequence(
                      {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_1
+                     1
                  ),
                  .character_index     = 17
              }, u8"The 18th code unit (0xE2) in the UTF-8 input (\"... the "
@@ -7689,12 +7605,11 @@ std::vector<std::tuple<
              u8"value, and the function was terminated.", u8"Cutoff at the start"},
             {unicode_conversion_error{
                  .detail = mk_truncated_sequence(
-                     {static_cast<char8_t>(0xE2), u8'\0', u8'\0', u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_1
+                     { static_cast<char8_t>(0xF0), u8'\0', u8'\0', u8'\0' },
+                     1
                  ),
                  .character_index     = 14
-             }, u8"The 15th code unit (0xE2) in the UTF-8 input (\"...    in "
+             },  u8"The 15th code unit (0xF0) in the UTF-8 input (\"...    in "
              u8"the "
              u8"middle...\") "
              u8"passed to "
@@ -7715,8 +7630,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       u8'\0',
                       u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_3_found_2
+                     2
                  ),
                  .character_index     = 8
              }, u8"The 9th and 10th code units ([0xE2, 0x80]) in the UTF-8 "
@@ -7738,8 +7652,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       u8'\0',
                       u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_2
+                     2
                  ),
                  .character_index     = 8
              }, u8"The 9th and 10th code units ([0xF0, 0x90]) in the UTF-8 "
@@ -7761,8 +7674,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
                       u8'\0'},
-                     forward_scan_unicode_error::truncated_sequence_sub_error::
-                         expected_4_found_3
+                     3
                  ),
                  .character_index     = 10
              }, u8"The 11th to 13th code units ([0xF0, 0x90, 0x80]) in the "
@@ -7781,9 +7693,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x00),
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_2_invalid_indexes_1
+                     2
                  ),
                  .character_index     = 20
              }, u8"The 21st and 22nd code units ([0xC2, 0x20]) in the UTF-8 "
@@ -7808,9 +7718,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_1
+                     3
                  ),
                  .character_index     = 10
              }, u8"The 11th to 13th code units ([0xE2, 0x20, 0x80]) in the "
@@ -7837,9 +7745,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20),
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_2
+                     3
                  ),
                  .character_index     = 0
              }, u8"The 1st to 3rd code units ([0xE2, 0x80, 0x20]) in the "
@@ -7866,9 +7772,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),
                       u8'\0'},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_3_invalid_indexes_1_2
+                     3
                  ),
                  .character_index     = 10
              }, u8"The 11th to 13th code units ([0xE2, 0x20, 0x21]) in the "
@@ -7895,9 +7799,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x80)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_1
+                     4
                  ),
                  .character_index     = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x80, "
@@ -7922,9 +7824,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_2
+                     4
                  ),
                  .character_index     = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x90, 0x20, "
@@ -7948,9 +7848,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x20)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_3
+                     4
                  ),
                  .character_index     = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x90, 0x80, "
@@ -7974,9 +7872,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),
                       static_cast<char8_t>(0x80)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_1_2
+                     4
                  ),
                  .character_index     = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x21, "
@@ -8000,9 +7896,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x90),
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_2_3
+                     4
                  ),
                  .character_index     = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x90, 0x20, "
@@ -8025,9 +7919,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x80),
                       static_cast<char8_t>(0x21)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_1_3
+                     4
                  ),
                  .character_index     = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x80, "
@@ -8051,9 +7943,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),
                       static_cast<char8_t>(0x22)},
-                     forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_1_2_3
+                     4
                  ),
                  .character_index     = 10
              }, u8"The 11th to 14th code units ([0xF0, 0x20, 0x21, "
@@ -8612,9 +8502,7 @@ std::vector<std::tuple<
                       static_cast<char8_t>(0x20),
                       static_cast<char8_t>(0x21),
                       static_cast<char8_t>(0x22)},
-             forward_scan_unicode_error::
-                         invalid_continuation_byte_sub_error::
-                             size_4_invalid_indexes_1_2_3
+             4
                  )
              ), u8"The 16th to 19th code units ([0xF0, 0x20, 0x21, "
              u8"0x22]) in the UTF-8 input (\"...Welcome to the large...\") "
