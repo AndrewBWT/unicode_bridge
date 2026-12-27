@@ -987,27 +987,17 @@ public:
     /*!
      * @brief Enum representing the different types of error this class can
      * represent.
-     *
-     * There is an enum for each error representative of a conversion from
-     * UTF-8, 16 and 32.
      */
     enum unicode_to_ascii_error_code
     {
         /*!
-         * @brief The UTF-8 input is valid, but contains a character outside
-         * ASCII.
-         */
-        non_ascii_character_found_from_utf8,
-        /*!
          * @brief The UTF-16 input is valid, but contains a character outside
          * ASCII.
+         * @brief The input is valid Unicode, but contains a character outside
+         * ASCII. detail.detail.detail.character_type records which encoding
+         * the input was in.
          */
-        non_ascii_character_found_from_utf16,
-        /*!
-         * @brief The UTF-32 input is valid, but contains a character outside
-         * ASCII.
-         */
-        non_ascii_character_found_from_utf32,
+        non_ascii_character_found,
         /*!
          * @brief The input is not valid Unicode; error() describes the
          * problem.
@@ -2645,9 +2635,8 @@ template <typename OutputChar, typename Out>
 constexpr Out
 encode_char32(const char32_t char_arg, Out out_arg) noexcept;
 
-template <bool Return_Reason, typename T, typename Original_Value_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Value_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, next_char32_error>,
@@ -2686,7 +2675,6 @@ utf8_sequence_length(
 
 template <
     bool Return_Reason,
-    typename Original_Value_Type,
     typename T>
 constexpr std::conditional_t<
     Return_Reason,
@@ -2707,7 +2695,7 @@ constexpr std::conditional_t<
                 .error_code = basic_unicode_error::basic_unicode_error_code::
                     invalid_utf32_code_point,
                 .char32_character = static_cast<char32_t>(character),
-                .character_type = same_as<Original_Value_Type, wchar_t>
+                .character_type = same_as<CharT, wchar_t>
                                         ? character_type_enum::utf32_wchar
                                         : character_type_enum::utf32
                 });
@@ -2720,9 +2708,8 @@ constexpr std::conditional_t<
     return make_pair(static_cast<char32_t>(character), 1);
 }
 
-template <bool Return_Reason, typename T, typename Original_Value_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Value_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, prev_char32_error>,
@@ -2757,27 +2744,24 @@ constexpr std::conditional_t<
         const IteratorType iterator_arg,
         const IteratorType itt_end_arg
     ) noexcept;
-template <bool Return_Reason, typename Original_Value_Type, typename T>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Value_Type>
 constexpr std::conditional_t<
     Return_Reason,
     forward_scan_result_t<std::pair<char32_t, std::size_t>>,
     std::optional<std::pair<char32_t, std::size_t>>>
     forward_scan_for_next_char32(const T iterator_arg, const T itt_end_arg)
     noexcept;
-template <bool Return_Reason, typename T, typename Original_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, next_char32_error>,
     std::optional<char32_t>>
     next_char32_and_increment_iterator(T& iterator_arg, const T itt_end_arg)
     noexcept;
-template <bool Return_Reason, typename T, typename Original_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, prev_char32_error>,
@@ -2823,7 +2807,6 @@ accumulate_continuation_byte(
 
 template <
     bool Return_Reason,
-    typename Original_Value_Type,
     typename T>
 constexpr std::conditional_t<
     Return_Reason,
@@ -4375,45 +4358,21 @@ unicode_to_ascii_error::internal_message(
         };
     switch (error_code)
     {
-    case non_ascii_character_found_from_utf8:
+    case non_ascii_character_found:
+    {
+        const auto [units_as_hex, n_units] = u32string_as_code_units_hex(
+            std::u32string_view(&basic_error_data.char32_character, 1),
+            basic_error_data.character_type
+        );
         msg.append(generic_begin_str<string_arg>(
             detail.character_index,
-            chars_to_hex(
-                basic_error_data.u8_code_points,
-                basic_error_data.auxiliary_data
-            ),
-            basic_error_data.auxiliary_data,
+            units_as_hex, n_units,
             basic_error_data.character_type,
             str_arg
         ));
         print_func();
         break;
-    case non_ascii_character_found_from_utf16:
-        msg.append(generic_begin_str<string_arg>(
-            detail.character_index,
-            chars_to_hex(
-                basic_error_data.u16_code_points,
-                basic_error_data.auxiliary_data
-            ),
-            basic_error_data.auxiliary_data,
-            basic_error_data.character_type,
-            str_arg
-        ));
-        print_func();
-        break;
-    case non_ascii_character_found_from_utf32:
-        msg.append(generic_begin_str<string_arg>(
-            detail.character_index,
-            chars_to_hex(
-                std::array<char32_t, 1>{basic_error_data.char32_character},
-                basic_error_data.auxiliary_data
-            ),
-            basic_error_data.auxiliary_data,
-            basic_error_data.character_type,
-            str_arg
-        ));
-        print_func();
-        break;
+    }
     case invalid_unicode_character:
         msg.append(detail.message<string_arg>(str_arg));
         break;
@@ -4827,6 +4786,48 @@ prev_char32_error::message() const
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
+/*!
+ * @brief Describes a successfully decoded code point as a basic_unicode_error,
+ * for errors about a valid character, such as a non-ASCII one.
+ *
+ * Records the code point, the number of code units it took, the character
+ * type, and (for UTF-8 and UTF-16) the code units themselves.
+ *
+ * @tparam CharT The character type of the input.
+ * @tparam It The iterator type.
+ * @param iterator_arg The position of the code point's first code unit.
+ * @param char_arg The decoded code point.
+ * @param n_units_arg The number of code units it took.
+ * @return The basic_unicode_error describing it.
+ */
+template <typename CharT, typename It>
+requires char_type_is_unicode_c<CharT>
+constexpr basic_unicode_error
+ decoded_char_as_basic_unicode_error(
+    const It          iterator_arg,
+    const char32_t    char_arg,
+    const std::size_t n_units_arg
+     ) noexcept
+     {
+    using namespace std;
+    basic_unicode_error rv{
+    .char32_character = char_arg,
+    .auxiliary_data = static_cast<uint8_t>(n_units_arg),
+    .character_type = to_enum<CharT>()
+     };
+    if constexpr (same_as<CharT, char8_t>)
+         {
+        rv.u8_code_points = u8_units_to_arr(iterator_arg, n_units_arg);
+        }
+     else if constexpr (sizeof(CharT) == 2)
+         {
+        rv.u16_code_points
+             = { static_cast<char16_t>(*iterator_arg),
+            n_units_arg > 1 ? static_cast<char16_t>(*next(iterator_arg))
+             : u'\0' };
+        }
+     return rv;
+    }
 template <typename ArgType>
     requires char_type_is_unicode_c<char_type_of_t<ArgType>>
 && std::convertible_to<
@@ -4861,65 +4862,23 @@ template <typename ArgType>
             // function (there are checks for ascii in next_char32_t)
             // however as this is not the "hot path" we don't think it
             // really matters.
-            const auto character_res{ forward_scan_for_next_char32<true, CharT>(
+            const auto character_res{ forward_scan_for_next_char32<true>(
                 string_iterator, string_iterator_end
             ) };
             if (character_res.has_value())
             {
-                if constexpr (same_as<CharT, char8_t>)
-                {
-                    return make_optional(
-                        unicode_to_ascii_error{ .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::
-            non_ascii_character_found_from_utf8, .detail = unicode_conversion_error{ .detail = forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
-                    generic_error, .detail = basic_unicode_error{
-                    .u8_code_points = (u8_units_to_arr(
-                                    string_iterator,
-                                    character_res.value().second
-                                )),
-.char32_character = (character_res.value().first),
-.auxiliary_data = (static_cast<uint8_t>(
-                                    character_res.value().second
-                                )),
-.character_type = character_type_enum::utf8
-                } }, .character_index = idx } }
-                    );
-                }
-                else if constexpr (same_as<CharT, char16_t>
-                    || (wchar_is_16_bit
-                        && same_as<CharT, wchar_t>))
-                {
-                    array<char16_t, 2> u16_chars
-                        = { *string_iterator,
-                           (character_res.value().second > 1)
-                               ? *(string_iterator + 1)
-                               : zero<CharT>() };
-                    return make_optional(
-                        unicode_to_ascii_error{ .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::
-            non_ascii_character_found_from_utf16, .detail = unicode_conversion_error{ .detail = forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
-                    generic_error, .detail = basic_unicode_error{
-    .char32_character = (character_res.value().first),
-    .auxiliary_data = static_cast<uint8_t>(character_res.value().second),
-    .u16_code_points = u16_chars,
-    .character_type = (same_as<CharT, wchar_t>) ? character_type_enum::utf16_wchar
-                                 : character_type_enum::utf16
-                } }, .character_index = idx} }
-                    );
-                }
-                else if constexpr (same_as<CharT, char32_t>
-                    || (wchar_is_32_bit
-                        && same_as<CharT, wchar_t>))
-                {
-                    return make_optional(
-                        unicode_to_ascii_error{ .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::
-            non_ascii_character_found_from_utf32, .detail = unicode_conversion_error{ .detail = forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
-                    generic_error, .detail = basic_unicode_error{
-                    .char32_character = (character_res.value().first),
-                    .auxiliary_data = 1,
-                    .character_type = (same_as<CharT, wchar_t>) ? character_type_enum::utf32_wchar
-                                 : character_type_enum::utf32
-                } }, .character_index = idx } }
-                    );
-                }
+                const auto& [char32, n_units] {character_res.value()};
+                return make_optional(unicode_to_ascii_error{
+                .error_code = unicode_to_ascii_error::
+                 unicode_to_ascii_error_code::non_ascii_character_found,
+                .detail = unicode_conversion_error{
+                .detail = forward_scan_unicode_error{
+                .error_code = forward_scan_unicode_error::
+                 forward_scan_unicode_error_code::generic_error,
+                .detail = decoded_char_as_basic_unicode_error<CharT>(
+                string_iterator, char32, n_units
+                 ) },
+                .character_index = idx } });
             }
             else
             {
@@ -5070,7 +5029,7 @@ template <typename OutputChar, typename ArgType>
     auto                         current_itt = begin_str;
     while (current_itt != end_str)
     {
-        auto next_char32 = forward_scan_for_next_char32<true, InputChar>(
+        auto next_char32 = forward_scan_for_next_char32<true>(
             current_itt, end_str
         );
         if (next_char32.has_value())
@@ -5478,9 +5437,7 @@ next_char32(
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using CharT = std::iter_value_t<IteratorType>;
     return next_char32_internal_with_iterator_checking<
-        true,
-        IteratorType,
-        CharT>(iterator_arg, itt_end_arg);
+        true>(iterator_arg, itt_end_arg);
 }
 
         template <typename IteratorType>
@@ -5495,7 +5452,7 @@ next_char32_and_increment_iterator(
     using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using CharT = std::iterator_traits<IteratorType>::value_type;
-    return next_char32_and_increment_iterator<true, IteratorType, CharT>(
+    return next_char32_and_increment_iterator<true>(
         iterator_arg, itt_end_arg
     );
 }
@@ -5513,9 +5470,7 @@ prev_char32(
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using CharT = std::iter_value_t<IteratorType>;
     return prev_char32_internal_with_iterator_checking<
-        true,
-        IteratorType,
-        CharT>(iterator_arg, itt_start_arg);
+        true>(iterator_arg, itt_start_arg);
 }
 
                         template <typename IteratorType>
@@ -5530,7 +5485,7 @@ prev_char32_and_decrement_iterator(
     using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
     using CharT = std::iterator_traits<IteratorType>::value_type;
-    return prev_char32_and_decrement_iterator<true, IteratorType, CharT>(
+    return prev_char32_and_decrement_iterator<true>(
         iterator_arg, itt_start_arg
     );
 }
@@ -5769,8 +5724,7 @@ make_focused_string_info(
                     const auto next
                         = UNICODE_BRIDGE_NAMESPACE_INTERNAL::next_char32_internal_with_iterator_checking<
                         false,
-                        decltype(pos),
-                        std::iter_value_t<decltype(pos)>>(
+                        decltype(pos)>(
                             pos, string_view_arg.end()
                             );
                     const auto step = next.has_value()
@@ -5806,9 +5760,7 @@ make_focused_string_info(
             // Anything that doesn't decode counts as one code unit.
             const auto previous
                 = UNICODE_BRIDGE_NAMESPACE_INTERNAL::prev_char32_internal_with_iterator_checking<
-                false,
-                decltype(pos),
-                std::iter_value_t<decltype(pos)>>(
+                false>(
                     pos, string_view_arg.begin()
                     );
             const auto step = previous.has_value()
@@ -6080,9 +6032,8 @@ encode_char32(
     return out_arg;
 }
 
-template <bool Return_Reason, typename T, typename Original_Value_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Value_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, next_char32_error>,
@@ -6109,7 +6060,7 @@ constexpr std::conditional_t<
     else
     {
         auto res{
-            forward_scan_for_next_char32<Return_Reason, Original_Value_Type>(
+            forward_scan_for_next_char32<Return_Reason>(
                 iterator_arg, itt_end_arg
             )
         };
@@ -6133,9 +6084,8 @@ constexpr std::conditional_t<
     }
 }
 
-template <bool Return_Reason, typename T, typename Original_Value_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Value_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, prev_char32_error>,
@@ -6163,7 +6113,7 @@ constexpr std::conditional_t<
     if constexpr (same_as<CharT, char32_t> || is_wchar_and_32_bit_c<CharT>)
     {
         auto result
-            = process_utf32<Return_Reason, Original_Value_Type>(local_iterator);
+            = process_utf32<Return_Reason>(local_iterator);
         if constexpr (Return_Reason)
         {
             return result.transform_error([](const basic_unicode_error& e) {
@@ -6188,7 +6138,7 @@ constexpr std::conditional_t<
                 {
                     return unexpected(prev_char32_error{ .detail = basic_unicode_error{
                             .u16_code_points = { last },
-                            .character_type = same_as<Original_Value_Type, wchar_t>
+                            .character_type = same_as<CharT, wchar_t>
                                     ? character_type_enum::utf16_wchar
                                     : character_type_enum::utf16
                         }, .error_code = prev_char32_error::prev_char32_error_code::
@@ -6207,7 +6157,7 @@ constexpr std::conditional_t<
                 {
                     return unexpected(prev_char32_error{ .detail = basic_unicode_error{
                             .u16_code_points = { first, last },
-                            .character_type = same_as<Original_Value_Type, wchar_t>
+                            .character_type = same_as<CharT, wchar_t>
                                     ? character_type_enum::utf16_wchar
                                     : character_type_enum::utf16
                         }, .error_code = prev_char32_error::prev_char32_error_code::
@@ -6226,7 +6176,7 @@ constexpr std::conditional_t<
             {
                 return unexpected(prev_char32_error{ .detail = basic_unicode_error{
                         .u16_code_points = { last },
-                        .character_type = same_as<Original_Value_Type, wchar_t>
+                        .character_type = same_as<CharT, wchar_t>
                                     ? character_type_enum::utf16_wchar
                                     : character_type_enum::utf16
                     }, .error_code = prev_char32_error::prev_char32_error_code::
@@ -6311,8 +6261,7 @@ constexpr std::conditional_t<
                         );
                     }
                     auto result = check_decoded_utf8_codepoint<
-                        Return_Reason,
-                        Original_Value_Type>(
+                        Return_Reason>(
                             scan, sequence_length, code_point
                         );
                     if constexpr (Return_Reason)
@@ -6465,7 +6414,7 @@ constexpr std::conditional_t<
         = make_pair(basic_string<OutputChar>(), iterator_arg);
     auto& [rv_str, local_itt] {return_value};
     const auto next_char_1_opt
-        = forward_scan_for_next_char32<Return_Reason, InputChar>(
+        = forward_scan_for_next_char32<Return_Reason>(
             local_itt, itt_end_arg
         );
     if (not next_char_1_opt.has_value())
@@ -6529,7 +6478,7 @@ constexpr std::conditional_t<
         }
 
         const auto next_char_2_opt
-            = forward_scan_for_next_char32<Return_Reason, InputChar>(
+            = forward_scan_for_next_char32<Return_Reason>(
                 local_itt, itt_end_arg
             );
         if (not next_char_2_opt.has_value())
@@ -6630,7 +6579,7 @@ constexpr std::conditional_t<
                     }
                 }
                 const auto next_char_n_opt
-                    = forward_scan_for_next_char32<Return_Reason, InputChar>(
+                    = forward_scan_for_next_char32<Return_Reason>(
                         local_itt, itt_end_arg
                     );
                 if (not next_char_n_opt.has_value())
@@ -6718,9 +6667,8 @@ constexpr std::conditional_t<
     return return_value;
 }
 
-template <bool Return_Reason, typename Original_Value_Type, typename T>
+template <bool Return_Reason,typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Value_Type>
 constexpr std::conditional_t<
     Return_Reason,
     forward_scan_result_t<std::pair<char32_t, std::size_t>>,
@@ -6880,8 +6828,7 @@ constexpr std::conditional_t<
                     accumulate_continuation_byte(code_point, byte_n);
                 }
                 auto result = check_decoded_utf8_codepoint<
-                    Return_Reason,
-                    Original_Value_Type>(
+                    Return_Reason>(
                         iterator_arg, code_point_size, code_point
                     );
                 if constexpr (Return_Reason)
@@ -6916,7 +6863,7 @@ constexpr std::conditional_t<
                         return unexpected(forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                                 high_surrogate_then_end_of_stream, .detail = basic_unicode_error{
                                 .u16_code_points = { first_element },
-                                .character_type = same_as<Original_Value_Type, wchar_t>
+                                .character_type = same_as<CharT, wchar_t>
                                         ? character_type_enum::utf16_wchar
                                         : character_type_enum::utf16
                             } });
@@ -6936,7 +6883,7 @@ constexpr std::conditional_t<
                         return unexpected(forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                                 high_surrogate_not_followed_by_low_surrogate, .detail = basic_unicode_error{
                                 .u16_code_points = { first_element, second_element },
-                                .character_type = same_as<Original_Value_Type, wchar_t>
+                                .character_type = same_as<CharT, wchar_t>
                                         ? character_type_enum::utf16_wchar
                                         : character_type_enum::utf16
                             } });
@@ -6958,7 +6905,7 @@ constexpr std::conditional_t<
                     return unexpected(forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                             unexpected_low_surrogate, .detail = basic_unicode_error{
                             .u16_code_points = { first_element },
-                            .character_type = same_as<Original_Value_Type, wchar_t>
+                            .character_type = same_as<CharT, wchar_t>
                                         ? character_type_enum::utf16_wchar
                                         : character_type_enum::utf16
                         } });
@@ -6984,7 +6931,7 @@ constexpr std::conditional_t<
     else if constexpr (same_as<CharT, char32_t> || is_wchar_and_32_bit_c<CharT>)
     {
         auto result
-            = process_utf32<Return_Reason, Original_Value_Type>(iterator_arg);
+            = process_utf32<Return_Reason>(iterator_arg);
         if constexpr (Return_Reason)
         {
             return result.transform_error([](const basic_unicode_error& e) {
@@ -7005,9 +6952,8 @@ constexpr std::conditional_t<
     }
 }
 
-template <bool Return_Reason, typename T, typename Original_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, next_char32_error>,
@@ -7020,8 +6966,7 @@ constexpr std::conditional_t<
     using namespace std;
     auto next_char32_t_result{ next_char32_internal_with_iterator_checking<
         Return_Reason,
-        T,
-        Original_Type>(iterator_arg, itt_end_arg) };
+        T>(iterator_arg, itt_end_arg) };
     // If its a valid unicode character.
     if (next_char32_t_result.has_value())
     {
@@ -7045,9 +6990,8 @@ constexpr std::conditional_t<
     }
 }
 
-template <bool Return_Reason, typename T, typename Original_Type>
+template <bool Return_Reason, typename T>
     requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
-&& char_type_is_unicode_c<Original_Type>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, prev_char32_error>,
@@ -7060,8 +7004,7 @@ constexpr std::conditional_t<
     using namespace std;
     auto prev_char32_t_result{ prev_char32_internal_with_iterator_checking<
         Return_Reason,
-        T,
-        Original_Type>(iterator_arg, iterator_begin_arg) };
+        T>(iterator_arg, iterator_begin_arg) };
     // If its a valid unicode character.
     if (prev_char32_t_result.has_value())
     {
@@ -7141,8 +7084,7 @@ to_formatted_unicode_string_impl(
         else if (auto next_char_opt
             = UNICODE_BRIDGE_NAMESPACE_INTERNAL::next_char32_and_increment_iterator<
             false,
-            decltype(itt_var),
-            std::iter_value_t<decltype(itt_var)>>(itt_var, end_const);
+            decltype(itt_var)>(itt_var, end_const);
             next_char_opt.has_value())
         {
             append_char(next_char_opt.value());

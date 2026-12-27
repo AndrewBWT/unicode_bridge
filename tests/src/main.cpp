@@ -831,7 +831,7 @@ inline unicode_bridge::unicode_to_ascii_error
 {
     using namespace unicode_bridge;
     return unicode_to_ascii_error{
-        .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::non_ascii_character_found_from_utf8, .detail = unicode_conversion_error{.detail = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.u8_code_points = utf8_chars_arg, .char32_character = character_arg, .auxiliary_data = length_of_chars, .character_type = character_type_enum::utf8}}, .character_index = index_arg}
+        .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::non_ascii_character_found, .detail = unicode_conversion_error{.detail = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.u8_code_points = utf8_chars_arg, .char32_character = character_arg, .auxiliary_data = length_of_chars, .character_type = character_type_enum::utf8}}, .character_index = index_arg}
     };
 }
 
@@ -847,7 +847,7 @@ inline unicode_bridge::unicode_to_ascii_error
     using namespace unicode_bridge;
     return unicode_to_ascii_error{
         .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::
-            non_ascii_character_found_from_utf16,
+            non_ascii_character_found,
         .detail
         = unicode_conversion_error{.detail = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = character_arg, .auxiliary_data = length_of_chars, .u16_code_points = utf16_chars_arg, .character_type = is_wchar_arg ? character_type_enum::utf16_wchar : character_type_enum::utf16}}, .character_index = index_arg}
     };
@@ -863,7 +863,7 @@ inline unicode_bridge::unicode_to_ascii_error
     using namespace unicode_bridge;
     return unicode_to_ascii_error{
         .error_code = unicode_to_ascii_error::unicode_to_ascii_error_code::
-            non_ascii_character_found_from_utf32,
+            non_ascii_character_found,
         .detail
         = unicode_conversion_error{.detail = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = character_arg, .auxiliary_data = 1, .character_type = is_wchar_arg ? character_type_enum::utf32_wchar : character_type_enum::utf32}}, .character_index = index_arg}
     };
