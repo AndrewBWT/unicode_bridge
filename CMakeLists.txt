@@ -61,7 +61,7 @@ if(UNICODE_BRIDGE_ENABLE_TESTS OR UNICODE_BRIDGE_ENABLE_EXAMPLES)
   add_library(unicode_bridge_dev_options INTERFACE)
   target_compile_options(unicode_bridge_dev_options INTERFACE
     $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /utf-8 /bigobj /external:anglebrackets /external:W0>
-    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -pedantic>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -pedantic -Wconversion -Wsign-conversion>
   )
 endif()
   
