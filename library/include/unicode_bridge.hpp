@@ -2832,7 +2832,6 @@ constexpr std::u8string
     positive_integer_to_placement(const T number_arg) noexcept;
 enum class hex_padding
 {
-    none,
     full_width,  // 2 * sizeof(T):
     min_four,    // Minimum 4.
     value_based, // fits in 2/4/8 bits -> min 2/4/8
@@ -2841,18 +2840,13 @@ enum class hex_padding
 
 enum class str_prefix
 {
-    none,
     unicode_plus,  // U+
     zero_x,        // 0x
     arg_dependant, // If Unicode char fits in 8/16/32 bits -> \x/\u/\U
     slash_x,       // \x
 };
 
-template <
-    bool        Use_Capitals,
-    hex_padding Hex_Mode,
-    str_prefix  Prefix_Mode,
-    typename T>
+template <hex_padding Hex_Mode, str_prefix Prefix_Mode, typename T>
 requires is_char_type_c<T>
 constexpr std::u8string
     make_hex_from_char(
@@ -2862,113 +2856,76 @@ constexpr std::u8string
     using namespace std;
     using namespace UNICODE_BRIDGE_CONST_NAMESPACE;
     using Underlying = char_underlying_type_t<T>;
-    constexpr u8string_view digits_as_chars
-        = Use_Capitals ? u8"0123456789ABCDEF" : u8"0123456789abcdef";
-
-    const Underlying value_as_uint{static_cast<Underlying>(char_arg)};
-    Underlying       value_as_uint_cpy{value_as_uint};
-    u8string         result_value;
-    result_value.reserve(sizeof(Underlying) * 2);
-    do
+    constexpr u8string_view digits_as_chars{u8"0123456789ABCDEF"};
+    const Underlying        value_as_uint{static_cast<Underlying>(char_arg)};
+    // The number of hex digits the value needs as an escape sequence: 2 if
+    // it is ASCII, 4 if it fits in 16 bits, otherwise 8. Never more than T
+    // can hold. Used by value_based and arg_dependant.
+    const size_t value_width{
+        min(static_cast<uint32_t>(value_as_uint) <= ascii_limit<char32_t>
+                ? size_t{2}
+            : static_cast<uint32_t>(value_as_uint)
+                    <= single_char16_limit_and_three_char8_limit<char32_t>
+                ? size_t{4}
+                : size_t{8},
+            sizeof(T) * 2)
+    };
+    u8string result_value;
+    if constexpr (Prefix_Mode == str_prefix::slash_x)
     {
-        result_value.push_back(digits_as_chars[value_as_uint_cpy & 0xF]);
-        value_as_uint_cpy >>= 4;
-    }
-    while (value_as_uint_cpy != 0);
-    if constexpr (Hex_Mode == hex_padding::full_width)
-    {
-        result_value.append(
-            u8string((sizeof(T) * 2) - result_value.size(), u8'0')
-        );
-    }
-    else if constexpr (Hex_Mode == hex_padding::exactly_two)
-    {
-        result_value.append(
-            result_value.size() < 2 ? 2 - result_value.size() : 0, u8'0'
-        );
-    }
-    else if constexpr (Hex_Mode == hex_padding::min_four)
-    {
-        result_value.append(
-            result_value.size() < 4 ? 4 - result_value.size() : 0, u8'0'
-        );
-    }
-    else if constexpr (Hex_Mode == hex_padding::none)
-    {
-    }
-    else if constexpr (Hex_Mode == hex_padding::value_based)
-    {
-        if constexpr (sizeof(T) == 1)
-        {
-            result_value.append(u8string(2 - result_value.size(), u8'0'));
-        }
-        else if constexpr (sizeof(T) == 2)
-        {
-            result_value.append(u8string(
-                (value_as_uint <= static_cast<Underlying>(ascii_limit<T>) ? 2
-                                                                          : 4)
-                    - result_value.size(),
-                u8'0'
-            ));
-        }
-        else if constexpr (sizeof(T) == 4)
-        {
-            result_value.append(u8string(
-                (value_as_uint <= static_cast<Underlying>(
-                     std::numeric_limits<uint16_t>::max()
-                 )
-                     ? (value_as_uint <= static_cast<Underlying>(ascii_limit<T>)
-                            ? 2
-                            : 4)
-                     : 8)
-                    - result_value.size(),
-                u8'0'
-            ));
-        }
-    }
-    if constexpr (Prefix_Mode == str_prefix::none)
-    {
-    }
-    else if constexpr (Prefix_Mode == str_prefix::slash_x)
-    {
-        result_value.append(u8"x\\");
+        result_value.append(u8"\\x");
     }
     else if constexpr (Prefix_Mode == str_prefix::unicode_plus)
     {
-        result_value.append(u8"+U");
+        result_value.append(u8"U+");
     }
     else if constexpr (Prefix_Mode == str_prefix::zero_x)
     {
-        result_value.append(u8"x0");
+        result_value.append(u8"0x");
     }
     else if constexpr (Prefix_Mode == str_prefix::arg_dependant)
     {
-        if constexpr (sizeof(T) == 1)
-        {
-            result_value.append(u8"x\\");
-        }
-        else if constexpr (sizeof(T) == 2)
-        {
-            result_value.append(
-                value_as_uint <= static_cast<Underlying>(ascii_limit<T>)
-                    ? u8"x\\"
-                    : u8"u\\"
-            );
-        }
-        else if constexpr (sizeof(T) == 4)
-        {
-            result_value.append(
-                value_as_uint <= static_cast<Underlying>(
-                    std::numeric_limits<uint16_t>::max()
-                )
-                    ? (value_as_uint <= static_cast<Underlying>(ascii_limit<T>)
-                           ? u8"x\\"
-                           : u8"u\\")
-                    : u8"U\\"
-            );
-        }
+        result_value.append(
+            value_width == 2   ? u8"\\x"
+            : value_width == 4 ? u8"\\u"
+                               : u8"\\U"
+        );
     }
-    std::ranges::reverse(result_value);
+    // The digits, least significant first.
+    array<char8_t, sizeof(Underlying) * 2> digits{};
+    size_t                                 n_digits{0};
+    Underlying                             remaining{value_as_uint};
+    do
+    {
+        digits[n_digits++] = digits_as_chars[remaining & 0xF];
+        remaining          = static_cast<Underlying>(remaining >> 4);
+    }
+    while (remaining != 0);
+    size_t min_digits{0};
+    if constexpr (Hex_Mode == hex_padding::full_width)
+    {
+        min_digits = sizeof(T) * 2;
+    }
+    else if constexpr (Hex_Mode == hex_padding::exactly_two)
+    {
+        min_digits = 2;
+    }
+    else if constexpr (Hex_Mode == hex_padding::min_four)
+    {
+        min_digits = 4;
+    }
+    else if constexpr (Hex_Mode == hex_padding::value_based)
+    {
+        min_digits = value_width;
+    }
+    if (min_digits > n_digits)
+    {
+        result_value.append(min_digits - n_digits, u8'0');
+    }
+    for (size_t idx{n_digits}; idx > 0; --idx)
+    {
+        result_value.push_back(digits[idx - 1]);
+    }
     return result_value;
 }
 
@@ -3506,12 +3463,11 @@ constexpr std::u8string
     case invalid_utf32_code_point:
     {
         const u8string codepoint_as_hex = make_hex_from_char<
-            true,
             hex_padding::min_four,
             str_prefix::unicode_plus>(char32_character);
         u8string chars_as_hex;
         chars_as_hex.append(
-            make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
+            make_hex_from_char<hex_padding::min_four, str_prefix::zero_x>(
                 char32_character
             )
         );
@@ -3527,7 +3483,6 @@ constexpr std::u8string
     case overlong_encoding:
     {
         const u8string codepoint_as_hex = make_hex_from_char<
-            true,
             hex_padding::min_four,
             str_prefix::unicode_plus>(char32_character);
         u8string char_as_u8;
@@ -3563,7 +3518,6 @@ constexpr std::u8string
     case invalid_utf32_code_point_after_utf8_conversion:
     {
         const u8string codepoint_as_hex = make_hex_from_char<
-            true,
             hex_padding::min_four,
             str_prefix::unicode_plus>(char32_character);
         utf8_begin_str(
@@ -3623,10 +3577,11 @@ constexpr std::u8string
             u8"0xF7 "
             u8"(four-byte sequence). As "
         );
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::full_width,
-                   str_prefix::zero_x>(u8_code_points[0]));
+        msg.append(
+            make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+                u8_code_points[0]
+            )
+        );
         msg.append(u8" falls outside all of these ranges, it cannot begin a "
                    u8"sequence representing a valid Unicode scalar value, and "
                    u8"the function was terminated.");
@@ -3685,10 +3640,9 @@ constexpr std::u8string
                 small_ordinal_as_string(invalid_indexes[idx] + 1)
             );
             invalid_code_points.append(
-                make_hex_from_char<
-                    true,
-                    hex_padding::full_width,
-                    str_prefix::zero_x>(u8_code_points[invalid_indexes[idx]])
+                make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+                    u8_code_points[invalid_indexes[idx]]
+                )
             );
         }
         begin_str(chars_to_hex(u8_code_points, sequence_size), sequence_size);
@@ -3738,7 +3692,7 @@ constexpr std::u8string
             u8" form the start of a surrogate pair. The first code unit ("
         );
         msg.append(
-            make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
+            make_hex_from_char<hex_padding::min_four, str_prefix::zero_x>(
                 detail.u16_code_points[0]
             )
         );
@@ -3746,7 +3700,7 @@ constexpr std::u8string
                    u8"surrogate inclusively between 0xDC00 and 0xDFFF. "
                    u8"However, the second code unit (");
         msg.append(
-            make_hex_from_char<true, hex_padding::min_four, str_prefix::zero_x>(
+            make_hex_from_char<hex_padding::min_four, str_prefix::zero_x>(
                 detail.u16_code_points[1]
             )
         );
@@ -3921,10 +3875,11 @@ constexpr std::u8string
             string_type_arg
         );
         msg.append(u8" form an escape sequence: a backslash followed by ");
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::min_four,
-                   str_prefix::unicode_plus>(char32));
+        msg.append(
+            make_hex_from_char<hex_padding::min_four, str_prefix::unicode_plus>(
+                char32
+            )
+        );
         const auto special = special_char_as_string<char32_t>(char32);
         if (not special.has_value() || special->size() <= 2)
         {
@@ -4067,10 +4022,11 @@ constexpr std::u8string
                                    : u8"\") were read, the next character, "
             );
         }
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::min_four,
-                   str_prefix::unicode_plus>(char32));
+        msg.append(
+            make_hex_from_char<hex_padding::min_four, str_prefix::unicode_plus>(
+                char32
+            )
+        );
         const auto special = special_char_as_string<char32_t>(char32);
         if (not special.has_value() || special->size() <= 2)
         {
@@ -4097,7 +4053,6 @@ constexpr std::u8string
             sequence, detail.detail.character_type
         );
         const u8string codepoint_as_hex = make_hex_from_char<
-            true,
             hex_padding::min_four,
             str_prefix::unicode_plus>(char32);
         const u8string_view output_name = utf_standard(character_output_type);
@@ -4206,7 +4161,6 @@ constexpr std::u8string
             u32string_view(&char32, 1), detail.detail.character_type
         );
         const u8string codepoint_as_hex = make_hex_from_char<
-            true,
             hex_padding::min_four,
             str_prefix::unicode_plus>(char32);
 
@@ -4435,11 +4389,9 @@ constexpr std::u8string
     msg.append(u8"The ");
     msg.append(positive_integer_to_placement(index + 1));
     msg.append(u8" character (");
-    msg.append(
-        make_hex_from_char<true, hex_padding::full_width, str_prefix::zero_x>(
-            character
-        )
-    );
+    msg.append(make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+        character
+    ));
     msg.append(u8") in the ASCII input ");
     if constexpr (not std::same_as<String_Type, std::monostate>)
     {
@@ -4451,11 +4403,9 @@ constexpr std::u8string
     msg.append(u8"passed to the function was found to be invalid ASCII. This "
                u8"function can only convert ASCII to Unicode — that is, "
                u8"character values inclusively between 0x00 and 0x7F. As ");
-    msg.append(
-        make_hex_from_char<true, hex_padding::full_width, str_prefix::zero_x>(
-            character
-        )
-    );
+    msg.append(make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+        character
+    ));
     msg.append(u8" falls outside this "
                u8"range, it cannot be converted to Unicode, and the function "
                u8"was terminated.");
@@ -4499,10 +4449,10 @@ constexpr std::u8string
         msg.append(u8" encode");
         msg.append(basic_error_data.auxiliary_data == 1 ? u8"s" : u8"");
         msg.append(u8" the Unicode scalar value ");
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::min_four,
-                   str_prefix::unicode_plus>(basic_error_data.char32_character)
+        msg.append(
+            make_hex_from_char<hex_padding::min_four, str_prefix::unicode_plus>(
+                basic_error_data.char32_character
+            )
         );
         if (has_special_encoding.has_value() == false
             || has_special_encoding.value().size() <= 2)
@@ -4517,10 +4467,10 @@ constexpr std::u8string
             u8". However, this function converts Unicode to ASCII — valid "
             u8"ASCII values are inclusively between U+0000 and U+007F. As "
         );
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::min_four,
-                   str_prefix::unicode_plus>(basic_error_data.char32_character)
+        msg.append(
+            make_hex_from_char<hex_padding::min_four, str_prefix::unicode_plus>(
+                basic_error_data.char32_character
+            )
         );
         msg.append(u8" falls outside this range, it cannot be represented as "
                    "ASCII, and the function was terminated.");
@@ -4766,10 +4716,11 @@ constexpr std::u8string
                     ? u8" continuation byte, the next code unit ("
                     : u8" continuation bytes, the next code unit ("
             );
-            msg.append(make_hex_from_char<
-                       true,
-                       hex_padding::full_width,
-                       str_prefix::zero_x>(invalid_byte));
+            msg.append(
+                make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+                    invalid_byte
+                )
+            );
             msg.append(u8") was found to be invalid — ");
         }
         msg.append(
@@ -4779,10 +4730,11 @@ constexpr std::u8string
             u8"0xE0 to 0xEF (three-byte leading byte), or 0xF0 to 0xF7 "
             u8"(four-byte leading byte). As "
         );
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::full_width,
-                   str_prefix::zero_x>(invalid_byte));
+        msg.append(
+            make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+                invalid_byte
+            )
+        );
         msg.append(
             u8" falls outside all of these ranges, it cannot appear in a "
             u8"valid UTF-8 sequence, and the function was terminated."
@@ -4858,17 +4810,19 @@ constexpr std::u8string
         ));
         msg.append(u8" form the end of a surrogate "
                    u8"pair. The second code unit (");
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::full_width,
-                   str_prefix::zero_x>(detail.u16_code_points[1]));
+        msg.append(
+            make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+                detail.u16_code_points[1]
+            )
+        );
         msg.append(u8") is a low surrogate, which must be preceded by a high "
                    u8"surrogate inclusively between 0xD800 and 0xDBFF. "
                    u8"However, the first code unit (");
-        msg.append(make_hex_from_char<
-                   true,
-                   hex_padding::full_width,
-                   str_prefix::zero_x>(detail.u16_code_points[0]));
+        msg.append(
+            make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+                detail.u16_code_points[0]
+            )
+        );
         msg.append(u8") falls outside this range, and therefore the two code "
                    u8"units ");
         msg.append(ending_msg());
@@ -7105,7 +7059,7 @@ constexpr void
     auto           append_escaped = [&](const auto char_arg)
     {
         unchecked_ascii_append(
-            return_value, make_hex_from_char<true, padding, prefix>(char_arg)
+            return_value, make_hex_from_char<padding, prefix>(char_arg)
         );
     };
     auto append_char = [&](const char32_t char_arg)
@@ -7266,7 +7220,7 @@ constexpr std::optional<std::u8string>
     // nullopt.
     return (it != ranges::end(arr_to_search) && char_arg >= it->first)
                ? make_optional(
-                     make_hex_from_char<true, Hex_Padding, Str_Prefix>(char_arg)
+                     make_hex_from_char<Hex_Padding, Str_Prefix>(char_arg)
                  )
                : nullopt;
 }
@@ -7483,10 +7437,9 @@ constexpr std::u8string
     using namespace std;
     if (chars_size_arg == 1)
     {
-        return make_hex_from_char<
-            true,
-            hex_padding::full_width,
-            str_prefix::zero_x>(char_array_arg[0]);
+        return make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+            char_array_arg[0]
+        );
     }
     else
     {
@@ -7497,10 +7450,11 @@ constexpr std::u8string
             {
                 chars_as_hex.append(u8", ");
             }
-            chars_as_hex.append(make_hex_from_char<
-                                true,
-                                hex_padding::full_width,
-                                str_prefix::zero_x>(char_array_arg[idx]));
+            chars_as_hex.append(
+                make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
+                    char_array_arg[idx]
+                )
+            );
         }
         chars_as_hex.append(u8"]");
         return chars_as_hex;
