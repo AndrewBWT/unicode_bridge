@@ -58,13 +58,13 @@
  */
 #define UNICODE_BRIDGE_NS_END }
 /*!
- * @brief Macro that opens unicode_bridge's main namespace.
+ * @brief Macro that opens unicode_bridge's constants namespace.
  */
 #define UNICODE_BRIDGE_CONSTANTS_NS_BEGIN    \
     namespace UNICODE_BRIDGE_CONST_NAMESPACE \
     {
 /*!
- * @brief Macro that closes unicode_bridge's main namespace.
+ * @brief Macro that closes unicode_bridge's constants namespace.
  */
 #define UNICODE_BRIDGE_CONSTANTS_NS_END }
 /*!
@@ -1566,7 +1566,7 @@ constexpr T
  * @param result_arg The result of an `_append` function called with
  * with_error.
  * @return result_arg.code_units_written.
- * @throws unicode_bridge_exception<E> If result_arg holds an error.
+ * @throws unicode_bridge_append_exception<E> If result_arg holds an error.
  */
 template <typename E>
 requires is_error_type_c<E>
@@ -2217,7 +2217,6 @@ constexpr result_t<
     ) noexcept;
 
 /** @} */ // end of group formatting
-// TODO: Rename ascii_cast/unchecked_ascii_cast instead?
 /** @addtogroup utilities
  *  @{
  */
@@ -2342,7 +2341,7 @@ requires is_char_type_c<CharT>
 constexpr bool
     is_whitespace(const CharT char_arg) noexcept;
 
-/*
+/*!
  * @brief A window into a string, as returned by
  * focused_string_info::make_focused_string().
  *
@@ -2749,7 +2748,7 @@ constexpr std::conditional_t<
  * `std::optional` of an error: empty on success.
  * @param output_arg The string to append to.
  * @param append_arg The append function.
- * @return Whether the append succeeded, and how many code units were written.
+@return An append_result, or with Return_Reason an append_error_result holding the error.
  */
 template <bool Return_Reason, typename Output, typename AppendFn>
 requires append_function_c<AppendFn, Output>
@@ -2759,7 +2758,7 @@ UNICODE_BRIDGE_INTERNAL_NS_END
 UNICODE_BRIDGE_CONSTANTS_NS_BEGIN
 /*!
  * @brief Variable template for the ASCII limit.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires is_char_type_c<T> && (sizeof(T) >= 1)
@@ -2767,35 +2766,35 @@ inline constexpr T ascii_limit = 0x7F;
 /*!
  * @brief Variable template for the highest value two UTF-8 characters can
  * represent.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
 inline constexpr T two_char8_limit = 0x7FF;
 /*!
  * @brief Variable template for the lower limit of the lower surrogate values.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
 inline constexpr T low_surrogate_lower_value = 0xDC00;
 /*!
  * @brief Variable template for the upper limit of the lower surrogate values.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
 inline constexpr T low_surrogate_upper_value = 0xDFFF;
 /*!
  * @brief Variable template for the lower limit of the higher surrogate values.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
 inline constexpr T high_surrogate_lower_value = 0xD800;
 /*!
  * @brief Variable template for the upper limit of the higher surrogate values.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
@@ -2803,23 +2802,22 @@ inline constexpr T high_surrogate_upper_value = 0xDBFF;
 /*!
  * @brief Variable template for the highest value a UTF-16 character can
  * represent, also the highest value three UTF-8 characters can represent.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
 inline constexpr T single_char16_limit_and_three_char8_limit = 0xFFFF;
-/*
 /*!
  * @brief Variable template for the offset value used when converting UTF-16 to
-UTF-32.
- * @tparam T The value's type paramter.
+* UTF-32.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 4)
 inline constexpr T char16_offset_for_char32_conversion = 0x1'0000;
 /*!
  * @brief Variable template for the the Unicode character limit constant.
- * @tparam T The value's type paramter.
+ * @tparam T The value's type parameter.
  */
 template <typename T>
 requires char_type_is_unicode_c<T> && (sizeof(T) >= 4)
@@ -3583,18 +3581,7 @@ constexpr std::u8string
     using namespace std;
     using namespace UB_NS_INTERNAL;
     u8string msg;
-    auto     utf8_begin_str
-        = [&](const u8string& chars_as_hex, const size_t n_code_units)
-    {
-        msg.append(generic_begin_str<Arg_Type>(
-            character_index_arg,
-            chars_as_hex,
-            n_code_units,
-            detail.character_type,
-            string_arg
-        ));
-    };
-    auto utf16_begin_str
+    auto     begin_str
         = [&](const u8string& chars_as_hex, const size_t n_code_units)
     {
         msg.append(generic_begin_str<Arg_Type>(
@@ -3610,7 +3597,7 @@ constexpr std::u8string
     {
     case invalid_leading_byte:
     {
-        utf8_begin_str(chars_to_hex(u8_code_points, 1), 1);
+        begin_str(chars_to_hex(u8_code_points, 1), 1);
         msg.append(
             u8" was found to be an invalid leading byte. A valid leading "
             u8"byte must be inclusively within one of the following "
@@ -3641,7 +3628,7 @@ constexpr std::u8string
         constexpr const char8_t* ordinals[]
             = {u8"first", u8"second", u8"third"};
         constexpr const char8_t* counts[] = {u8"one", u8"two", u8"three"};
-        utf8_begin_str(chars_to_hex(u8_code_points, found), found);
+        begin_str(chars_to_hex(u8_code_points, found), found);
         msg.append(
             found == 1 ? u8" was found to be a valid leading byte, indicating "
                          u8"the start of a "
@@ -3700,9 +3687,7 @@ constexpr std::u8string
                     str_prefix::zero_x>(u8_code_points[invalid_indexes[idx]])
             );
         }
-        utf8_begin_str(
-            chars_to_hex(u8_code_points, sequence_size), sequence_size
-        );
+        begin_str(chars_to_hex(u8_code_points, sequence_size), sequence_size);
         msg.append(u8" form the start of a ");
         msg.append(sequence_sizes[sequence_size - 2]);
         msg.append(u8"-byte sequence. The ");
@@ -3731,7 +3716,7 @@ constexpr std::u8string
     break;
     case high_surrogate_then_end_of_stream:
     {
-        utf16_begin_str(chars_to_hex(detail.u16_code_points, 1), 1);
+        begin_str(chars_to_hex(detail.u16_code_points, 1), 1);
         msg.append(
             u8" is a high surrogate, indicating the start of a surrogate "
             u8"pair. However, the input ended after this code unit — a low "
@@ -3744,7 +3729,7 @@ constexpr std::u8string
     break;
     case high_surrogate_not_followed_by_low_surrogate:
     {
-        utf16_begin_str(chars_to_hex(detail.u16_code_points, 2), 2);
+        begin_str(chars_to_hex(detail.u16_code_points, 2), 2);
         msg.append(
             u8" form the start of a surrogate pair. The first code unit ("
         );
@@ -3768,7 +3753,7 @@ constexpr std::u8string
     break;
     case unexpected_low_surrogate:
     {
-        utf16_begin_str(chars_to_hex(detail.u16_code_points, 1), 1);
+        begin_str(chars_to_hex(detail.u16_code_points, 1), 1);
         msg.append(
             u8" is a low surrogate. Low surrogates must always be preceded "
             u8"by a high surrogate (inclusively between 0xD800 and 0xDBFF) "
@@ -3821,11 +3806,13 @@ constexpr std::u8string
     return message<string_arg>(as_string_view(str_arg));
 }
 
+UNICODE_BRIDGE_INTERNAL_NS_BEGIN
+
 /*!
  * @brief Given a UTF-32 string str_arg, and an encoding type
  * character_type_arg, creates a string that represents str_arg as code points
  * in character_type_arg.
- * @param str_arg The UTF-32 input stirng.
+ * @param str_arg The UTF-32 input string.
  * @param character_type_arg The character type enum.
  * @return The created string.
  */
@@ -3863,6 +3850,7 @@ constexpr std::pair<std::u8string, std::size_t>
     std::unreachable();
 }
 
+UNICODE_BRIDGE_INTERNAL_NS_END
 template <typename ArgType, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
          && UB_NS_INTERNAL::is_arg_type_c<ArgType>
@@ -4366,26 +4354,6 @@ constexpr Out
                        return static_cast<char>(c);
                    }
         ).out;
-    }
-    else if constexpr (sizeof(CharT) == 1)
-    {
-        for (auto it = _str.begin(), end = _str.end(); it != end;)
-        {
-            if (auto cp = UB_NS_INTERNAL::next_char32_and_increment_iterator<
-                    false,
-                    decltype(it),
-                    std::iter_value_t<decltype(it)>>(it, end))
-            {
-                emit(cp.value());
-            }
-            else
-            {
-                emit(U'\uFFFD');
-                ++it; // next_char32_and_increment_iterator doesn't
-                // advance on failure
-            }
-        }
-        return out_arg;
     }
     else if constexpr (sizeof(CharT) == 2)
     {
