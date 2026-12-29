@@ -3294,7 +3294,10 @@ constexpr std::u8string
     chars_to_hex(const T& char_array_arg, std::size_t chars_size_arg) noexcept;
 constexpr std::u8string_view
     ending_msg() noexcept;
-
+constexpr std::u8string_view
+leading_byte_ranges_msg() noexcept;
+constexpr std::u8string_view
+end_iterator_msg() noexcept;
 constexpr std::array<std::pair<char8_t, char8_t>, 11>
     escape_sequences() noexcept
 {
@@ -3568,15 +3571,10 @@ constexpr std::u8string
     case invalid_leading_byte:
     {
         begin_str(chars_to_hex(u8_code_points, 1), 1);
-        msg.append(
-            u8" was found to be an invalid leading byte. A valid leading "
-            u8"byte must be inclusively within one of the following "
-            u8"ranges: "
-            u8"0x00 to 0x7F (single-byte sequence), 0xC0 to 0xDF (two-byte "
-            u8"sequence), 0xE0 to 0xEF (three-byte sequence), or 0xF0 to "
-            u8"0xF7 "
-            u8"(four-byte sequence). As "
-        );
+        msg.append(u8" was found to be an invalid leading byte. A valid UTF-8 "
+            u8"leading byte must be in one of the following ranges: ");
+        msg.append(leading_byte_ranges_msg());
+        msg.append(u8". As ");
         msg.append(
             make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
                 u8_code_points[0]
@@ -3903,9 +3901,7 @@ constexpr std::u8string
         return msg;
     }
     case end_of_input:
-        return u8"The current iterator passed to the function was equal to "
-               u8"the end iterator — signifying that there were no more code "
-               u8"units to read, and the function was terminated.";
+        return u8string(end_iterator_msg());
     case reading_hex_end_of_input_found:
     {
         auto [letter, sequence] = hex_escape_anchor(
@@ -4534,12 +4530,7 @@ constexpr std::u8string
         msg.append(detail.message<Arg_Type>(0, str_arg));
         break;
     case iterator_end:
-        msg.append(u8"The current iterator passed to the function was "
-                   u8"equal to the "
-                   u8"end iterator — "
-                   u8"signifying that there were no more code units to "
-                   u8"read, and the "
-                   u8"function was terminated.");
+        msg.append(end_iterator_msg());
         break;
     }
     return msg;
@@ -4595,21 +4586,14 @@ constexpr std::u8string
             detail.character_type,
             string_type_arg
         ));
-        msg.append(
-            u8" were scanned backwards. No "
-            u8"valid leading byte was found — a valid UTF-8 leading byte "
-            u8"must be "
-            u8"in one of the following ranges: 0x00 to 0x7F (single-byte), "
-            u8"0xC0 to 0xDF (two-byte), 0xE0 to 0xEF (three-byte), or 0xF0 "
-            u8"to "
-            u8"0xF7 (four-byte). As none of the four code units fall "
-            u8"within "
-            u8"any "
-            u8"of these ranges, and the maximum number of continuation "
-            u8"bytes "
-            u8"was "
-            u8"scanned, it was determined that these code units "
-        );
+        msg.append(u8" were scanned backwards. No valid leading byte was "
+            u8"found — a valid UTF-8 leading byte must be in one of the "
+            u8"following ranges: ");
+        msg.append(leading_byte_ranges_msg());
+        msg.append(u8". As none of the four code units fall within any of "
+            u8"these ranges, and the maximum number of continuation "
+            u8"bytes was scanned, it was determined that these code "
+            u8"units ");
         msg.append(ending_msg());
         break;
     case leading_byte_sequence_length_mismatch:
@@ -4726,8 +4710,8 @@ constexpr std::u8string
         msg.append(
             u8"a valid UTF-8 byte must be in one of the following ranges: "
             u8"0x00 to 0x7F (single-byte leading byte), 0x80 to 0xBF "
-            u8"(continuation byte), 0xC0 to 0xDF (two-byte leading byte), "
-            u8"0xE0 to 0xEF (three-byte leading byte), or 0xF0 to 0xF7 "
+            u8"(continuation byte), 0xC2 to 0xDF (two-byte leading byte), "
+            u8"0xE0 to 0xEF (three-byte leading byte), or 0xF0 to 0xF4 "
             u8"(four-byte leading byte). As "
         );
         msg.append(
@@ -4759,15 +4743,11 @@ constexpr std::u8string
             n_continuation_found == 1 ? u8"It is a continuation byte, but "
                                       : u8"They are continuation bytes, but "
         );
-        msg.append(
-            u8"the beginning of the input was reached before a valid "
-            u8"leading "
-            u8"byte was found. A valid UTF-8 leading byte must be in one "
-            u8"of the "
-            u8"following ranges: 0x00 to 0x7F (single-byte), 0xC0 to 0xDF "
-            u8"(two-byte), 0xE0 to 0xEF (three-byte), or 0xF0 to 0xF7 "
-            u8"(four-byte). As the input ends before such a byte is found, "
-        );
+        msg.append(u8"the beginning of the input was reached before a valid "
+            u8"leading byte was found. A valid UTF-8 leading byte must "
+            u8"be in one of the following ranges: ");
+        msg.append(leading_byte_ranges_msg());
+        msg.append(u8". As the input ends before such a byte is found, ");
         msg.append(
             n_continuation_found == 1 ? u8"this code unit "
                                       : u8"these code units "
@@ -7467,7 +7447,21 @@ constexpr std::u8string_view
     return u8"cannot represent a valid Unicode scalar "
            u8"value, and the function was terminated.";
 }
+constexpr std::u8string_view
+leading_byte_ranges_msg() noexcept
+{
+    return u8"0x00 to 0x7F (single-byte sequence), 0xC2 to 0xDF (two-byte "
+        u8"sequence), 0xE0 to 0xEF (three-byte sequence), or 0xF0 to 0xF4 "
+        u8"(four-byte sequence)";
+}
 
+constexpr std::u8string_view
+end_iterator_msg() noexcept
+{
+    return u8"The current iterator passed to the function was equal to the "
+        u8"end iterator — signifying that there were no more code units "
+        u8"to read, and the function was terminated.";
+}
 UNICODE_BRIDGE_INTERNAL_NS_END
 UNICODE_BRIDGE_NS_END
 
