@@ -926,35 +926,18 @@ public:
     /*!
      * @brief Creates error message.
      *
-     * This variant is used when the original input string is known.
+     * This variant is used when the original input (a string or a single
+     * character) is known.
      *
-     * @tparam ArgType The type of the input string.
-     * @param str_arg The original input string.
+     * @tparam ArgType The type of the original input.
+     * @param str_arg The original input.
      * @return A std::u8string representing the error.
      */
     template <typename ArgType>
-    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-             && std::convertible_to<
-                 ArgType,
-                 std::basic_string_view<char_type_of_t<ArgType>>>
+    requires unicode_string_or_char_c<ArgType>
     [[nodiscard]]
     constexpr std::u8string
         message(ArgType str_arg) const noexcept;
-    /*!
-     * @brief Builds and returns a string representing this error.
-     *
-     * It is assumed the argument represents the character originally used to
-     * create the error.
-     *
-     * @tparam CharT The type of the input character.
-     * @param char_arg The original input character used to create the error.
-     * @return A string representing the error.
-     */
-    template <typename CharT>
-    requires char_type_is_unicode_c<CharT>
-    [[nodiscard]]
-    constexpr std::u8string
-        message(const CharT char_arg) const noexcept;
 };
 
 /*!
@@ -995,23 +978,20 @@ private:
         message(const String_Type& str_arg) const;
 public:
     /*!
-     * @brief Creates and returns the error message for this error.
+     * @brief Creates error message.
      *
-     * @param complete_string_arg The string that originally created the error.
-     * Used to create the output message.
-     * @return A string representing the error.
+     * This variant is used when the original input (a string or a single
+     * character) is known.
+     *
+     * @tparam ArgType The type of the original input.
+     * @param str_arg The original input.
+     * @return A std::u8string representing the error.
      */
+    template <typename ArgType>
+    requires ascii_string_or_char_c<ArgType>
     [[nodiscard]]
     constexpr std::u8string
-        message(const std::string_view complete_string_arg) const;
-    /*!
-     * @brief Creates and returns a message representing this error.
-     * @param char_arg The character which created this error.
-     * @return A string representing this error.
-     */
-    [[nodiscard]]
-    constexpr std::u8string
-        message(const char char_arg) const;
+        message(ArgType str_arg) const noexcept;
     /*!
      * @brief Creates and returns the error message for this error.
      *
@@ -1096,40 +1076,20 @@ public:
     constexpr std::u8string
         message() const;
     /*!
-     * @brief Builds and returns a string representing this error.
+     * @brief Creates error message.
      *
-     * It takes a templated argument parameter, which it is assumed is the
-     * original object which created the error message. It is used to build the
-     * returned string.
+     * This variant is used when the original input (a string or a single
+     * character) is known.
      *
-     * @tparam ArgType The type of the argument parameter. Convertible to a
-     * string view.
-     * @param str_arg The string argument parameter.
+     * @tparam ArgType The type of the original input.
+     * @param str_arg The original input.
      * @return A std::u8string representing the error.
      */
     template <typename ArgType>
-    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-             && std::convertible_to<
-                 ArgType,
-                 std::basic_string_view<char_type_of_t<ArgType>>>
+    requires unicode_string_or_char_c<ArgType>
     [[nodiscard]]
     constexpr std::u8string
-        message(ArgType str_arg) const;
-    /*!
-     * @brief Builds and returns a string representing this object.
-     *
-     * The string is built using the character input char_arg. It is assumed
-     * char_arg was the original character which created the error.
-     *
-     * @tparam CharT The type of the input character.
-     * @param char_arg The input character.
-     * @return A string representing the error.
-     */
-    template <typename CharT>
-    requires char_type_is_unicode_c<CharT>
-    [[nodiscard]]
-    constexpr std::u8string
-        message(const CharT char_arg) const;
+        message(ArgType str_arg) const noexcept;
 };
 
 /*!
@@ -1460,37 +1420,20 @@ public:
     constexpr std::u8string
         message() const;
     /*!
-     * @brief Builds and returns a string representing this error.
+     * @brief Creates error message.
      *
-     * The string is built using a string argument which it is assumed
-     * represents the original string that created the error.
-     * @tparam ArgType The type of string argument, which it is assumed can be
-     * converted to a string_view.
-     * @param str_arg The string that created the error.
-     * @return A string representing the error.
+     * This variant is used when the original input (a string or a single
+     * character) is known.
+     *
+     * @tparam ArgType The type of the original input.
+     * @param str_arg The original input.
+     * @return A std::u8string representing the error.
      */
     template <typename ArgType>
-    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-             && std::convertible_to<
-                 ArgType,
-                 std::basic_string_view<char_type_of_t<ArgType>>>
+    requires unicode_string_or_char_c<ArgType>
     [[nodiscard]]
     constexpr std::u8string
-        message(ArgType str_arg) const;
-    /*!
-     * @brief Builds and returns a string representing this error.
-     *
-     * The string is built using a character argument which it is assumed
-     * represents the original character that created the error.
-     * @tparam CharT The type of the character argument.
-     * @param char_arg The character argument.
-     * @return A string representing the error.
-     */
-    template <typename CharT>
-    requires char_type_is_unicode_c<CharT>
-    [[nodiscard]]
-    constexpr std::u8string
-        message(const CharT char_arg) const;
+        message(ArgType str_arg) const noexcept;
 };
 
 /*!
@@ -3043,7 +2986,44 @@ utf8_sequence_length(
         return 0; // Invalid leading byte.
     }
 }
-
+template <typename CharT>
+    requires is_char_type_c<CharT>
+constexpr character_type_enum
+to_enum() noexcept
+{
+    using namespace std;
+    using enum character_type_enum;
+    if constexpr (same_as<CharT, char>)
+    {
+        return ascii;
+    }
+    else if constexpr (same_as<CharT, char8_t>)
+    {
+        return utf8;
+    }
+    else if constexpr (same_as<CharT, char16_t>)
+    {
+        return utf16;
+    }
+    else if constexpr (same_as<CharT, char32_t>)
+    {
+        return utf32;
+    }
+    else if constexpr (is_wchar_and_16_bit_c<CharT>)
+    {
+        return utf16_wchar;
+    }
+    else if constexpr (is_wchar_and_32_bit_c<CharT>)
+    {
+        return utf32_wchar;
+    }
+    else
+    {
+        UNICODE_BRIDGE_STATIC_ASSERT(
+            CharT, "to_enum: unsupported character type"
+        );
+    }
+}
 template <
     bool Return_Reason,
     typename T>
@@ -3066,9 +3046,7 @@ constexpr std::conditional_t<
     .error_code = basic_unicode_error::basic_unicode_error_code::
         invalid_utf32_code_point,
     .char32_character = static_cast<char32_t>(character),
-    .character_type = same_as<CharT, wchar_t>
-                            ? character_type_enum::utf32_wchar
-                            : character_type_enum::utf32
+    .character_type = to_enum<CharT>()
                     };
             });
     }
@@ -3197,7 +3175,7 @@ constexpr std::conditional_t<
                 .u8_code_points = u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
                 .char32_character = code_point_arg,
                 .auxiliary_data = static_cast<uint8_t>(sequence_length_arg),
-                .character_type = character_type_enum::utf8
+                .character_type = to_enum<typename T::value_type>()
             };
         };
     if (code_point_arg < code_point_limits[sequence_length_arg])
@@ -3300,45 +3278,6 @@ constexpr std::u8string
 chars_to_hex(const T& char_array_arg, std::size_t chars_size_arg) noexcept;
 constexpr std::u8string_view
 ending_msg() noexcept;
-
-template <typename CharT>
-    requires is_char_type_c<CharT>
-constexpr character_type_enum
-to_enum() noexcept
-{
-    using namespace std;
-    using enum character_type_enum;
-    if constexpr (same_as<CharT, char>)
-    {
-        return ascii;
-    }
-    else if constexpr (same_as<CharT, char8_t>)
-    {
-        return utf8;
-    }
-    else if constexpr (same_as<CharT, char16_t>)
-    {
-        return utf16;
-    }
-    else if constexpr (same_as<CharT, char32_t>)
-    {
-        return utf32;
-    }
-    else if constexpr (is_wchar_and_16_bit_c<CharT>)
-    {
-        return utf16_wchar;
-    }
-    else if constexpr (is_wchar_and_32_bit_c<CharT>)
-    {
-        return utf32_wchar;
-    }
-    else
-    {
-        UNICODE_BRIDGE_STATIC_ASSERT(
-            CharT, "to_enum: unsupported character type"
-        );
-    }
-}
 
 constexpr std::array<std::pair<char8_t, char8_t>, 11>
 escape_sequences() noexcept
@@ -3847,31 +3786,14 @@ unicode_conversion_error::message() const noexcept
 }
 
 template <typename ArgType>
-    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-&& std::convertible_to<
-    ArgType,
-    std::basic_string_view<char_type_of_t<ArgType>>>
-    constexpr std::u8string
-    unicode_conversion_error::message(
-        ArgType str_arg
-    ) const noexcept
-{
-    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    return message<string_arg>(str_arg);
-}
-
-template <typename CharT>
-    requires char_type_is_unicode_c<CharT>
+    requires unicode_string_or_char_c<ArgType>
 constexpr std::u8string
 unicode_conversion_error::message(
-    const CharT char_arg
+    ArgType str_arg
 ) const noexcept
 {
-    using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    return message<string_arg, basic_string_view<CharT>>(
-        basic_string<CharT>(1, char_arg)
-    );
+    return message<string_arg>(as_string_view(str_arg));
 }
 
 
@@ -4312,29 +4234,14 @@ from_formatted_string_error::message() const
 }
 
 template <typename ArgType>
-    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-&& std::convertible_to<
-    ArgType,
-    std::basic_string_view<char_type_of_t<ArgType>>>
-    constexpr std::u8string
-    from_formatted_string_error::message(
-        ArgType str_arg
-    ) const
-{
-    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    return message_internal<string_arg>(str_arg);
-}
-
-template <typename CharT>
-    requires char_type_is_unicode_c<CharT>
+    requires unicode_string_or_char_c<ArgType>
 constexpr std::u8string
 from_formatted_string_error::message(
-    const CharT char_arg
-) const
+    ArgType str_arg
+) const noexcept
 {
-    using namespace std;
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    return message_internal<string_arg>(basic_string<CharT>(1, char_arg));
+    return message_internal<string_arg>(as_string_view(str_arg));
 }
 
 template <typename Error_Type>
@@ -4543,26 +4450,13 @@ ascii_to_unicode_error::message(
     return msg;
 }
 
-
-
-
+template <typename ArgType>
+    requires ascii_string_or_char_c<ArgType>
 constexpr std::u8string
-ascii_to_unicode_error::message(
-    const std::string_view str_arg
-) const
+ascii_to_unicode_error::message(ArgType str_arg) const noexcept
 {
     using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    return message<string_arg>(str_arg);
-}
-
-constexpr std::u8string
-ascii_to_unicode_error::message(
-    const char char_arg
-) const
-{
-    using namespace std;
-    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
-    return message<string_arg, string_view>(string(1, char_arg));
+    return message<string_arg>(as_string_view(str_arg));
 }
 
 constexpr std::u8string
@@ -4654,28 +4548,12 @@ unicode_to_ascii_error::message() const
 }
 
 template <typename ArgType>
-    requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-&& std::convertible_to<
-    ArgType,
-    std::basic_string_view<char_type_of_t<ArgType>>>
-    constexpr std::u8string
-    unicode_to_ascii_error::message(
-        ArgType str_arg
-    ) const
-{
-    return internal_message(str_arg);
-}
-
-template <typename CharT>
-    requires char_type_is_unicode_c<CharT>
+    requires unicode_string_or_char_c<ArgType>
 constexpr std::u8string
-unicode_to_ascii_error::message(
-    const CharT char_arg
-) const
+unicode_to_ascii_error::message(ArgType str_arg) const noexcept
 {
-    return internal_message<std::basic_string_view<CharT>>(
-        std::basic_string<CharT>(1, char_arg)
-    );
+    using namespace UNICODE_BRIDGE_NAMESPACE_INTERNAL;
+    return internal_message(as_string_view(str_arg));
 }
 
 
@@ -6465,9 +6343,7 @@ constexpr std::conditional_t<
                     {
                         return prev_char32_error{ .detail = basic_unicode_error{
                                                          .u16_code_points = { last },
-                             .character_type = same_as<CharT, wchar_t>
-                                     ? character_type_enum::utf16_wchar
-                                     : character_type_enum::utf16
+                             .character_type = to_enum<CharT>()
                          }, .error_code = prev_char32_error::prev_char32_error_code::
                             low_surrogate_then_start_of_stream };
                     });
@@ -6480,9 +6356,7 @@ constexpr std::conditional_t<
                     {
                         return prev_char32_error{ .detail = basic_unicode_error{
                                                          .u16_code_points = { first, last },
-                             .character_type = same_as<CharT, wchar_t>
-                                     ? character_type_enum::utf16_wchar
-                                     : character_type_enum::utf16
+                             .character_type = to_enum<CharT>()
                          }, .error_code = prev_char32_error::prev_char32_error_code::
                              low_surrogate_not_preceded_by_high_surrogate };
                     });
@@ -6495,9 +6369,7 @@ constexpr std::conditional_t<
                 {
                     return prev_char32_error{ .detail = basic_unicode_error{
                                                  .u16_code_points = { last },
-                             .character_type = same_as<CharT, wchar_t>
-                                         ? character_type_enum::utf16_wchar
-                                         : character_type_enum::utf16
+                             .character_type = to_enum<CharT>()
                          }, .error_code = prev_char32_error::prev_char32_error_code::
                         unexpected_high_surrogate };
                 });
@@ -6529,7 +6401,7 @@ constexpr std::conditional_t<
                             return prev_char32_error{ .detail = basic_unicode_error{
                                                                  .u8_code_points
                                  = u8_units_to_arr(std::prev(iterator_arg, 4), 4),
-                                 .character_type = character_type_enum::utf8
+                                 .character_type = to_enum<CharT>()
                              }, .error_code = prev_char32_error::prev_char32_error_code::
                                 no_valid_leading_byte_found };
                         });
@@ -6550,7 +6422,7 @@ constexpr std::conditional_t<
                                                                          ),
                                                                              .auxiliary_data
                                     = static_cast<uint8_t>(n_continuation),
-                                    .character_type = character_type_enum::utf8
+                                    .character_type = to_enum<CharT>()
                                 }, .error_code = prev_char32_error::prev_char32_error_code::
                                     leading_byte_sequence_length_mismatch }; });
                     }
@@ -6588,7 +6460,7 @@ constexpr std::conditional_t<
                                  = u8_units_to_arr(scan, n_continuation + 1),
                                  .auxiliary_data
                                  = static_cast<uint8_t>(n_continuation),
-                                 .character_type = character_type_enum::utf8
+                                 .character_type = to_enum<CharT>()
                              }, .error_code = prev_char32_error::prev_char32_error_code::
                                 invalid_utf8_byte };
                         });
@@ -6602,7 +6474,7 @@ constexpr std::conditional_t<
                 return prev_char32_error{ .detail = basic_unicode_error{
                                          .u8_code_points = u8_units_to_arr(scan, n_continuation),
                      .auxiliary_data = static_cast<std::uint8_t>(n_continuation),
-                     .character_type = character_type_enum::utf8
+                     .character_type = to_enum<CharT>()
                  }, .error_code = prev_char32_error::prev_char32_error_code::
                      iterator_begin_reached_before_leading_byte };
             });
@@ -7029,9 +6901,7 @@ constexpr std::conditional_t<
                         return forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                                 high_surrogate_then_end_of_stream, .detail = basic_unicode_error{
                                 .u16_code_points = { first_element },
-                                .character_type = same_as<CharT, wchar_t>
-                                        ? character_type_enum::utf16_wchar
-                                        : character_type_enum::utf16
+                                .character_type = to_enum<CharT>()
                             } };
                         });
                 }
@@ -7044,9 +6914,7 @@ constexpr std::conditional_t<
                         return forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                                 high_surrogate_not_followed_by_low_surrogate, .detail = basic_unicode_error{
                                 .u16_code_points = { first_element, second_element },
-                                .character_type = same_as<CharT, wchar_t>
-                                        ? character_type_enum::utf16_wchar
-                                        : character_type_enum::utf16
+                                .character_type = to_enum<CharT>()
                             } };
                         });
                 }
@@ -7061,9 +6929,7 @@ constexpr std::conditional_t<
                     return forward_scan_unicode_error{ .error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::
                             unexpected_low_surrogate, .detail = basic_unicode_error{
                             .u16_code_points = { first_element },
-                            .character_type = same_as<CharT, wchar_t>
-                                        ? character_type_enum::utf16_wchar
-                                        : character_type_enum::utf16
+                            .character_type = to_enum<CharT>()
                         } };
                     });
             }
