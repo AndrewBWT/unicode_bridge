@@ -3295,9 +3295,10 @@ constexpr std::u8string
 constexpr std::u8string_view
     ending_msg() noexcept;
 constexpr std::u8string_view
-leading_byte_ranges_msg() noexcept;
+    leading_byte_ranges_msg() noexcept;
 constexpr std::u8string_view
-end_iterator_msg() noexcept;
+    end_iterator_msg() noexcept;
+
 constexpr std::array<std::pair<char8_t, char8_t>, 11>
     escape_sequences() noexcept
 {
@@ -3572,7 +3573,7 @@ constexpr std::u8string
     {
         begin_str(chars_to_hex(u8_code_points, 1), 1);
         msg.append(u8" was found to be an invalid leading byte. A valid UTF-8 "
-            u8"leading byte must be in one of the following ranges: ");
+                   u8"leading byte must be in one of the following ranges: ");
         msg.append(leading_byte_ranges_msg());
         msg.append(u8". As ");
         msg.append(
@@ -4587,13 +4588,13 @@ constexpr std::u8string
             string_type_arg
         ));
         msg.append(u8" were scanned backwards. No valid leading byte was "
-            u8"found — a valid UTF-8 leading byte must be in one of the "
-            u8"following ranges: ");
+                   u8"found — a valid UTF-8 leading byte must be in one of the "
+                   u8"following ranges: ");
         msg.append(leading_byte_ranges_msg());
         msg.append(u8". As none of the four code units fall within any of "
-            u8"these ranges, and the maximum number of continuation "
-            u8"bytes was scanned, it was determined that these code "
-            u8"units ");
+                   u8"these ranges, and the maximum number of continuation "
+                   u8"bytes was scanned, it was determined that these code "
+                   u8"units ");
         msg.append(ending_msg());
         break;
     case leading_byte_sequence_length_mismatch:
@@ -4744,8 +4745,8 @@ constexpr std::u8string
                                       : u8"They are continuation bytes, but "
         );
         msg.append(u8"the beginning of the input was reached before a valid "
-            u8"leading byte was found. A valid UTF-8 leading byte must "
-            u8"be in one of the following ranges: ");
+                   u8"leading byte was found. A valid UTF-8 leading byte must "
+                   u8"be in one of the following ranges: ");
         msg.append(leading_byte_ranges_msg());
         msg.append(u8". As the input ends before such a byte is found, ");
         msg.append(
@@ -6777,12 +6778,7 @@ constexpr std::conditional_t<
 {
     using namespace std;
     using CharT = std::iterator_traits<T>::value_type;
-    using rv_t  = conditional_t<
-         Return_Reason,
-         forward_scan_result_t<pair<char32_t, size_t>>,
-         optional<pair<char32_t, size_t>>>;
-    auto next_from_u8string_function
-        = [&](const auto iterator_arg, const auto itt_end_arg) -> rv_t
+    if constexpr (same_as<CharT, char8_t>)
     {
         auto       local_iterator{iterator_arg};
         const auto byte_1{*local_iterator};
@@ -6865,11 +6861,10 @@ constexpr std::conditional_t<
         }
         else
         {
-            return rv_t(make_pair(static_cast<char32_t>(byte_1), 1));
+            return make_pair(static_cast<char32_t>(byte_1), 1);
         }
-    };
-    auto next_from_u16_string
-        = [&](const T iterator_arg, const T itt_end_arg) -> rv_t
+    }
+    else if constexpr (same_as<CharT, char16_t> || is_wchar_and_16_bit_c<CharT>)
     {
         auto           local_iterator{iterator_arg};
         const char16_t first_element{static_cast<char16_t>(*local_iterator)};
@@ -6908,9 +6903,9 @@ constexpr std::conditional_t<
                     }
                 );
             }
-            return rv_t(make_pair(
+            return make_pair(
                 decode_surrogate_pair(first_element, second_element), 2
-            ));
+            );
         }
         else if (is_low_surrogate(first_element))
         {
@@ -6930,16 +6925,8 @@ constexpr std::conditional_t<
         }
         else
         {
-            return rv_t(make_pair(static_cast<char32_t>(first_element), 1));
+            return make_pair(static_cast<char32_t>(first_element), 1);
         }
-    };
-    if constexpr (same_as<CharT, char8_t>)
-    {
-        return next_from_u8string_function(iterator_arg, itt_end_arg);
-    }
-    else if constexpr (same_as<CharT, char16_t> || is_wchar_and_16_bit_c<CharT>)
-    {
-        return next_from_u16_string(iterator_arg, itt_end_arg);
     }
     else if constexpr (same_as<CharT, char32_t> || is_wchar_and_32_bit_c<CharT>)
     {
@@ -7447,21 +7434,23 @@ constexpr std::u8string_view
     return u8"cannot represent a valid Unicode scalar "
            u8"value, and the function was terminated.";
 }
+
 constexpr std::u8string_view
-leading_byte_ranges_msg() noexcept
+    leading_byte_ranges_msg() noexcept
 {
     return u8"0x00 to 0x7F (single-byte sequence), 0xC2 to 0xDF (two-byte "
-        u8"sequence), 0xE0 to 0xEF (three-byte sequence), or 0xF0 to 0xF4 "
-        u8"(four-byte sequence)";
+           u8"sequence), 0xE0 to 0xEF (three-byte sequence), or 0xF0 to 0xF4 "
+           u8"(four-byte sequence)";
 }
 
 constexpr std::u8string_view
-end_iterator_msg() noexcept
+    end_iterator_msg() noexcept
 {
     return u8"The current iterator passed to the function was equal to the "
-        u8"end iterator — signifying that there were no more code units "
-        u8"to read, and the function was terminated.";
+           u8"end iterator — signifying that there were no more code units "
+           u8"to read, and the function was terminated.";
 }
+
 UNICODE_BRIDGE_INTERNAL_NS_END
 UNICODE_BRIDGE_NS_END
 
