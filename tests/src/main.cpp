@@ -307,6 +307,7 @@ inline void
                 tuple<bool, expected<string, unicode_to_ascii_error>> test_args
                     = {true, ""};
                 auto res = to_optional(convert_unicode_to_ascii(input_arg));
+                REQUIRE(convert_unicode_to_ascii<no_error>(input_arg) == res);
                 if (res.has_value())
                 {
                     get<1>(test_args) = res.value();
@@ -316,6 +317,15 @@ inline void
                     get<0>(test_args) = false;
                 }
                 check_func(test_args);
+            }
+            {
+                string     str{ "prefix" };
+                const auto res = convert_unicode_to_ascii_append<with_error>(input_arg, str);
+                REQUIRE(res.succeeded());
+                REQUIRE(res.code_units_written == expected_output.size());
+                REQUIRE(str == "prefix" + expected_output);
+                string str2;
+                REQUIRE(value_or_throw(convert_unicode_to_ascii_append<with_error>(input_arg, str2)) == expected_output.size());
             }
         };
         ++idx;
@@ -442,7 +452,43 @@ inline void
                 REQUIRE(result.code_units_written == partial_str_res.size());
             }
             {
+                string     str_result{ "prefix" };
+                const auto result = convert_unicode_to_ascii_append<with_error>(
+                    input_arg, str_result
+                );
+                REQUIRE(not result.succeeded());
+                REQUIRE(str_result == "prefix" + partial_str_res);
+                REQUIRE(result.code_units_written == partial_str_res.size());
+                REQUIRE(
+                    result.error->message()
+                    == convert_unicode_to_ascii(input_arg).error().message()
+                );
+            }
+            {
+                string str_result{ "prefix" };
+                try
+                {
+                    std::ignore = value_or_throw(
+                        convert_unicode_to_ascii_append<with_error>(
+                            input_arg, str_result
+                        )
+                    );
+                    FAIL("Expected an exception");
+                }
+                catch (const unicode_bridge_append_exception<
+                    unicode_to_ascii_error>& e)
+                {
+                    REQUIRE(e.code_units_written() == partial_str_res.size());
+                    REQUIRE(str_result == "prefix" + partial_str_res);
+                    REQUIRE(
+                        e.error().message()
+                        == convert_unicode_to_ascii(input_arg).error().message()
+                    );
+                }
+            }
+            {
                 auto result = to_optional(convert_unicode_to_ascii(input_arg));
+                REQUIRE(convert_unicode_to_ascii<no_error>(input_arg) == result);
                 check_func(
                     {true,
                      std::nullopt,
@@ -917,9 +963,8 @@ inline unicode_bridge::from_formatted_string_error
         .error_code
         = from_formatted_string_error::error_code_enum::invalid_unicode_char,
         .detail                = forward_scan_error_arg,
-        .numeric_values        = {0, 0, current_pos_arg},
-        .text                  = {},
-        .char32                = U'\0',
+        .character_index = current_pos_arg,
+        .hex_digits = {},
         .character_output_type = character_output_type_arg
     };
 }
@@ -937,9 +982,8 @@ inline unicode_bridge::from_formatted_string_error
         = from_formatted_string_error::error_code_enum::ascii_out_of_range,
         .detail
         = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = next_char32_arg, .character_type = character_type_arg}},
-        .numeric_values        = {0, 0, current_pos_arg},
-        .text                  = {},
-        .char32                = next_char32_arg,
+        .character_index = current_pos_arg,
+        .hex_digits = {},
         .character_output_type = character_type_enum::ascii
     };
 }
@@ -957,9 +1001,8 @@ inline unicode_bridge::from_formatted_string_error
         .error_code = from_formatted_string_error::error_code_enum::
             escape_char_then_unable_to_extract_unicode,
         .detail                = forward_scan_error_arg,
-        .numeric_values        = {0, 0, current_pos_arg},
-        .text                  = {},
-        .char32                = U'\0',
+        .character_index = current_pos_arg,
+        .hex_digits = {},
         .character_output_type = character_output_type_arg
     };
 }
@@ -977,9 +1020,8 @@ inline unicode_bridge::from_formatted_string_error
             escape_char_then_end_of_input,
         .detail
         = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.character_type = character_input_type_arg}},
-        .numeric_values        = {0, 0, current_pos_arg},
-        .text                  = {},
-        .char32                = U'\0',
+        .character_index = current_pos_arg,
+        .hex_digits = {},
         .character_output_type = character_output_type_arg
     };
 }
@@ -998,11 +1040,18 @@ inline unicode_bridge::from_formatted_string_error
             unrecognised_escape_char,
         .detail
         = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = next_char32_arg, .character_type = character_input_type_arg}},
-        .numeric_values        = {0, 0, current_pos_arg},
-        .text                  = {},
-        .char32                = next_char32_arg,
+        .character_index = current_pos_arg,
+        .hex_digits = {},
         .character_output_type = character_output_type_arg
     };
+}
+
+constexpr std::array<char, 8>
+to_hex_digits(const std::string_view str_arg)
+{
+    std::array<char, 8> result{};
+    std::ranges::copy(str_arg.substr(0, result.size()), result.begin());
+    return result;
 }
 
 inline unicode_bridge::from_formatted_string_error
@@ -1021,9 +1070,10 @@ inline unicode_bridge::from_formatted_string_error
         .error_code = from_formatted_string_error::error_code_enum::
             reading_hex_unable_to_extract_unicode,
         .detail         = forward_scan_error_arg,
-        .numeric_values = {idx_arg, n_chars_to_read_arg, current_pos_arg},
-        .text           = std::string(hex_digits_arg),
-        .char32         = U'\0',
+        .n_hex_digits_read = idx_arg,
+        .n_hex_digits_required = n_chars_to_read_arg,
+                .character_index = current_pos_arg,
+        .hex_digits           = to_hex_digits(hex_digits_arg),
         .character_output_type = character_output_type_arg
     };
 }
@@ -1044,9 +1094,10 @@ inline unicode_bridge::from_formatted_string_error
             reading_hex_end_of_input_found,
         .detail
         = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.character_type = character_input_type_arg}},
-        .numeric_values = {idx_arg, n_chars_to_read_arg, current_pos_arg},
-        .text           = std::string(hex_digits_arg),
-        .char32         = U'\0',
+        .n_hex_digits_read = idx_arg,
+        .n_hex_digits_required = n_chars_to_read_arg,
+                .character_index = current_pos_arg,
+        .hex_digits           = to_hex_digits(hex_digits_arg),
         .character_output_type = character_output_type_arg
     };
 }
@@ -1068,9 +1119,10 @@ inline unicode_bridge::from_formatted_string_error
         = from_formatted_string_error::error_code_enum::invalid_hex_digit,
         .detail
         = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = chars_to_read_arg, .character_type = character_input_type_arg}},
-        .numeric_values = {idx_arg, n_chars_to_read_arg, current_pos_arg},
-        .text           = std::string(hex_digits_arg),
-        .char32         = chars_to_read_arg,
+        .n_hex_digits_read = idx_arg,
+        .n_hex_digits_required = n_chars_to_read_arg,
+                .character_index = current_pos_arg,
+        .hex_digits = to_hex_digits(hex_digits_arg),
         .character_output_type = character_output_type_arg
     };
 }
@@ -1091,9 +1143,9 @@ inline unicode_bridge::from_formatted_string_error
             invalid_unicode_after_conversion,
         .detail
         = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = encoded_char_arg, .character_type = character_input_type_arg}},
-        .numeric_values        = {0, n_digits_read, current_pos_arg},
-        .text                  = std::string(hex_digits_arg),
-        .char32                = encoded_char_arg,
+        .n_hex_digits_required = n_digits_read,
+                .character_index = current_pos_arg,
+        .hex_digits = to_hex_digits(hex_digits_arg),
         .character_output_type = character_output_type_arg
     };
 }
@@ -1892,6 +1944,44 @@ inline void
                 REQUIRE(result.code_units_written == partial_str_res.size());
             }
             {
+                basic_string<CharT> str;
+                const auto          result
+                    = unicode_bridge::convert_ascii_to_unicode_append<with_error>(
+                        input_arg, str
+                    );
+                REQUIRE(not result.succeeded());
+                REQUIRE(str == partial_str_res);
+                REQUIRE(result.code_units_written == partial_str_res.size());
+                REQUIRE(
+                    result.error->message()
+                    == convert_ascii_to_unicode<CharT>(input_arg).error().message()
+                );
+            }
+            {
+                basic_string<CharT> str;
+                try
+                {
+                    std::ignore = value_or_throw(
+                        unicode_bridge::convert_ascii_to_unicode_append<with_error>(
+                            input_arg, str
+                        )
+                    );
+                    FAIL("Expected an exception");
+                }
+                catch (const unicode_bridge_append_exception<
+                    ascii_to_unicode_error>& e)
+                {
+                    REQUIRE(e.code_units_written() == partial_str_res.size());
+                    REQUIRE(str == partial_str_res);
+                    REQUIRE(
+                        e.error().message()
+                        == convert_ascii_to_unicode<CharT>(input_arg)
+                        .error()
+                        .message()
+                    );
+                }
+            }
+            {
                 test_arg
                     = {true,
                        std::nullopt,
@@ -1899,6 +1989,7 @@ inline void
                 auto result = unicode_bridge::to_optional(
                     convert_ascii_to_unicode<CharT>(input_arg)
                 );
+                REQUIRE(convert_ascii_to_unicode<CharT, no_error>(input_arg) == result);
                 if (result.has_value())
                 {
                     get<2>(test_arg) = result.value();
@@ -1989,6 +2080,7 @@ inline void
                 auto                result{unicode_bridge::to_optional(
                     convert_ascii_to_unicode<CharT>(input_arg)
                 )};
+                REQUIRE(convert_ascii_to_unicode<CharT, no_error>(input_arg) == result);
                 if (result.has_value())
                 {
                     get<1>(test_args) = result.value();
@@ -2023,6 +2115,25 @@ inline void
                     get<0>(test_args) = false;
                 }
                 check_func(test_args);
+            }
+            {
+                basic_string<CharT> str;
+                const auto          result
+                    = unicode_bridge::convert_ascii_to_unicode_append<with_error>(
+                        input_arg, str
+                    );
+                const auto expected_str
+                    = value_or_throw(unicode_conversion<CharT>(u32_output_string));
+                REQUIRE(result.succeeded());
+                REQUIRE(str == expected_str);
+                REQUIRE(result.code_units_written == expected_str.size());
+                basic_string<CharT> str2;
+                REQUIRE(
+                    value_or_throw(unicode_bridge::convert_ascii_to_unicode_append<with_error>(
+                        input_arg, str2
+                    ))
+                    == expected_str.size()
+                );
             }
         };
         run_all_string_types(run_func, input_string);
@@ -2151,6 +2262,7 @@ inline void
         {
             test_args = {true, basic_string<CharU>()};
             auto res  = to_optional(unicode_conversion<CharU>(input_argument));
+            REQUIRE(unicode_conversion<CharU, no_error>(input_argument) == res);
             if (res.has_value())
             {
                 get<1>(test_args) = res.value();
@@ -2178,6 +2290,19 @@ inline void
             {
                 get<0>(test_args) = false;
             }
+        }
+        {
+            basic_string<CharU> str;
+            const auto          res
+                = unicode_conversion_append<with_error>(input_argument, str);
+            REQUIRE(res.succeeded());
+            REQUIRE(str == expected_output);
+            REQUIRE(res.code_units_written == expected_output.size());
+            basic_string<CharU> str2;
+            REQUIRE(
+                value_or_throw(unicode_conversion_append<with_error>(input_argument, str2))
+                == expected_output.size()
+            );
         }
     };
     run_all_string_types(run_func, input_string);
@@ -2332,6 +2457,7 @@ inline void
                 auto converted
                     = to_optional(unicode_conversion<TargetType>(input_argument)
                     );
+                REQUIRE(unicode_conversion<TargetType, no_error>(input_argument) == converted);
                 if (converted.has_value())
                 {
                     get<2>(test_arg) = converted.value();
@@ -2354,7 +2480,48 @@ inline void
                 REQUIRE(str == normalised_res);
                 REQUIRE(converted.code_units_written == normalised_res.size());
             }
-
+            {
+                basic_string<TargetType> str;
+                const auto               converted
+                    = unicode_conversion_append<with_error>(input_argument, str);
+                const auto normalised_res = value_or_throw(
+                    unicode_conversion<TargetType>(partial_str_res)
+                );
+                REQUIRE(not converted.succeeded());
+                REQUIRE(str == normalised_res);
+                REQUIRE(converted.code_units_written == normalised_res.size());
+                REQUIRE(
+                    converted.error->message()
+                    == unicode_conversion<TargetType>(input_argument)
+                    .error()
+                    .message()
+                );
+            }
+            {
+                basic_string<TargetType> str;
+                const auto               normalised_res = value_or_throw(
+                    unicode_conversion<TargetType>(partial_str_res)
+                );
+                try
+                {
+                    std::ignore = value_or_throw(
+                        unicode_conversion_append<with_error>(input_argument, str)
+                    );
+                    FAIL("Expected an exception");
+                }
+                catch (const unicode_bridge_append_exception<
+                    unicode_conversion_error>& e)
+                {
+                    REQUIRE(e.code_units_written() == normalised_res.size());
+                    REQUIRE(str == normalised_res);
+                    REQUIRE(
+                        e.error().message()
+                        == unicode_conversion<TargetType>(input_argument)
+                        .error()
+                        .message()
+                    );
+                }
+            }
             {
                 test_arg = {true, std::nullopt, basic_string<TargetType>()};
                 try
@@ -3078,6 +3245,7 @@ inline void
                 // Test without error returned.
                 auto res2
                     = to_optional(next_char32(current_iterator, end_iterator));
+                REQUIRE(next_char32<no_error>(current_iterator, end_iterator) == res2);
                 if (res2.has_value())
                 {
                     test_result_1(res2.value());
@@ -3147,6 +3315,11 @@ inline void
                 auto res4    = to_optional(next_char32_and_increment_iterator(
                     new_iterator, end_iterator
                 ));
+                {
+                    auto no_error_iterator = current_iterator;
+                    REQUIRE(next_char32_and_increment_iterator<no_error>(no_error_iterator, end_iterator) == res4);
+                    REQUIRE(no_error_iterator == new_iterator);
+                }
                 if (res4.has_value())
                 {
                     test_result_2(res4.value());
@@ -3200,6 +3373,7 @@ inline void
                 // Test without error returned.
                 auto res6
                     = to_optional(prev_char32(next_iterator, begin_iterator));
+                REQUIRE(prev_char32<no_error>(next_iterator, begin_iterator) == res6);
                 if (res6.has_value())
                 {
                     test_result_1(res6.value());
@@ -3265,6 +3439,11 @@ inline void
                 auto res8    = to_optional(prev_char32_and_decrement_iterator(
                     new_iterator, begin_iterator
                 ));
+                {
+                    auto no_error_iterator = next_iterator;
+                    REQUIRE(prev_char32_and_decrement_iterator<no_error>(no_error_iterator, begin_iterator) == res8);
+                    REQUIRE(no_error_iterator == new_iterator);
+                }
                 if (res8.has_value())
                 {
                     test_result_3(res8.value());
@@ -3584,6 +3763,7 @@ inline void
 
             auto res2
                 = to_optional(next_char32(current_iterator, end_iterator));
+            REQUIRE(next_char32<no_error>(current_iterator, end_iterator) == res2);
             if (res2.has_value())
             {
                 FAIL(
@@ -4299,6 +4479,7 @@ inline void
 
             auto res2
                 = to_optional(prev_char32(current_iterator, end_iterator));
+            REQUIRE(prev_char32<no_error>(current_iterator, end_iterator) == res2);
             if (res2.has_value())
             {
                 FAIL(
@@ -5650,13 +5831,13 @@ inline void
                 }
                 equal_forward_unicode_error(error_obj.detail, res_error.detail);
                 CHECK(
-                    error_obj.numeric_values[0] == res_error.numeric_values[0]
+                    error_obj.n_hex_digits_read == res_error.n_hex_digits_read
                 );
                 CHECK(
-                    error_obj.numeric_values[1] == res_error.numeric_values[1]
+                    error_obj.n_hex_digits_required == res_error.n_hex_digits_required
                 );
                 CHECK(
-                    error_obj.numeric_values[2] == res_error.numeric_values[2]
+                    error_obj.character_index == res_error.character_index
                 );
                 // Required to be done as string_view not compatible with catch2
                 // by default. CHECK(error_obj.text == res_error.text);
@@ -5668,7 +5849,6 @@ inline void
                 INFO(lhs);
                 INFO(rhs);
                 CHECK(lhs == rhs);
-                CHECK(error_obj.char32 == res_error.char32);
                 CHECK(error_str == res_error.message(str_like_object));
             }
         };
@@ -7439,6 +7619,7 @@ TEST_CASE(
         // Error-returning version.
         auto res = next_formatted_unicode_char<OutputChar>(it, sv.end());
         REQUIRE_FALSE(res.has_value());
+        CHECK_FALSE(next_formatted_unicode_char<OutputChar, no_error>(it, sv.end()).has_value());
         CHECK(
             res.error().error_code
             == from_formatted_string_error::error_code_enum::end_of_input
