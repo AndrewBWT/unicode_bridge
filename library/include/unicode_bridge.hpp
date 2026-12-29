@@ -2748,7 +2748,8 @@ constexpr std::conditional_t<
  * `std::optional` of an error: empty on success.
  * @param output_arg The string to append to.
  * @param append_arg The append function.
-@return An append_result, or with Return_Reason an append_error_result holding the error.
+@return An append_result, or with Return_Reason an append_error_result holding
+the error.
  */
 template <bool Return_Reason, typename Output, typename AppendFn>
 requires append_function_c<AppendFn, Output>
@@ -2809,7 +2810,7 @@ requires char_type_is_unicode_c<T> && (sizeof(T) >= 2)
 inline constexpr T single_char16_limit_and_three_char8_limit = 0xFFFF;
 /*!
  * @brief Variable template for the offset value used when converting UTF-16 to
-* UTF-32.
+ * UTF-32.
  * @tparam T The value's type parameter.
  */
 template <typename T>
@@ -3216,7 +3217,7 @@ constexpr std::conditional_t<
             = u8_units_to_arr(sequence_begin_arg, sequence_length_arg),
             .char32_character = code_point_arg,
             .auxiliary_data   = static_cast<uint8_t>(sequence_length_arg),
-            .character_type   = to_enum<typename T::value_type>()
+            .character_type   = to_enum<std::iter_value_t<T>>()
         };
     };
     if (code_point_arg < code_point_limits[sequence_length_arg])
@@ -3297,7 +3298,7 @@ constexpr std::u8string_view
 template <typename Arg_Type, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
          && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
-std::u8string
+constexpr std::u8string
     generic_begin_str(
         const std::size_t         character_index_arg,
         const std::u8string&      chars_as_hex_arg,
@@ -6090,8 +6091,16 @@ constexpr std::u8string
             }
         }
     };
-    u8string msg;
-    unchecked_ascii_append(msg, std::to_string(number_arg));
+    u8string                                     msg;
+    array<char, numeric_limits<T>::digits10 + 1> digits{};
+    unchecked_ascii_append(
+        msg,
+        string_view(
+            digits.data(),
+            to_chars(digits.data(), digits.data() + digits.size(), number_arg)
+                .ptr
+        )
+    );
     msg.append(suffix_function());
     return msg;
 }
@@ -7076,11 +7085,6 @@ constexpr std::conditional_t<
     ) noexcept
 {
     using namespace std;
-    auto prev_char32_t_result{
-        prev_char32_internal_with_iterator_checking<Return_Reason, T>(
-            iterator_arg, iterator_begin_arg
-        )
-    };
     // fmap on either std::expected or std::optional.
     return prev_char32_internal_with_iterator_checking<Return_Reason>(
                iterator_arg, iterator_begin_arg
@@ -7306,7 +7310,7 @@ constexpr char32_t
 template <typename Arg_Type, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
          && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
-std::u8string
+constexpr std::u8string
     generic_begin_str(
         const std::size_t         character_index_arg,
         const std::u8string&      chars_as_hex_arg,
@@ -7340,11 +7344,15 @@ std::u8string
     }
     else if constexpr (same_as<Arg_Type, forward_iterator_arg>)
     {
-        msg.append(
-            n_code_units_arg == 1
-                ? u8"code unit "
-                : small_number_as_string(n_code_units_arg) + u8" code units "
-        );
+        if (n_code_units_arg == 1)
+        {
+            msg.append(u8"code unit ");
+        }
+        else
+        {
+            msg.append(small_number_as_string(n_code_units_arg));
+            msg.append(u8" code units ");
+        }
         msg.append(u8"at the current iterator position (");
         msg.append(chars_as_hex_arg);
         msg.append(u8") of ");

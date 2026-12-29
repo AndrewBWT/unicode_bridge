@@ -9958,6 +9958,79 @@ TEST_CASE(
     local_test_errors(k4);
 }
 
+TEST_CASE("Error messages can be evaluated at compile time", "[constexpr][messages]")
+{
+    using namespace unicode_bridge;
+    using namespace std;
+    // unicode_conversion_error, with and without the input string.
+    static constexpr char8_t invalid_utf8_arr[]{ u8'a', u8'b', char8_t{ 0xFF } };
+    static constexpr u8string_view invalid_utf8{ invalid_utf8_arr, 3 };
+    static_assert(
+        not unicode_conversion<char16_t>(invalid_utf8).error().message().empty()
+        );
+    static_assert(
+        not unicode_conversion<char16_t>(invalid_utf8)
+        .error()
+        .message(invalid_utf8)
+        .empty()
+        );
+    // unicode_conversion_error, from a single character.
+    static_assert(
+        not unicode_conversion<char8_t>(char16_t{ 0xD800 })
+        .error()
+        .message(char16_t{ 0xD800 })
+        .empty()
+        );
+    // unicode_to_ascii_error.
+    static_assert(
+        not convert_unicode_to_ascii(u8"a\u00e9")
+        .error()
+        .message(u8"a\u00e9")
+        .empty()
+        );
+    // ascii_to_unicode_error.
+    static_assert(
+        not convert_ascii_to_unicode<char8_t>("a\x80")
+        .error()
+        .message("a\x80")
+        .empty()
+        );
+    // from_formatted_string_error.
+    static_assert(
+        []
+        {
+            constexpr u8string_view input{ u8"\\u12" };
+            return not from_formatted_unicode_string<char8_t>(input)
+                .error()
+                .message(input)
+                .empty();
+        }()
+            );
+    // next_char32_error, from an iterator pair.
+    // next_char32_error, from an iterator pair.
+    static_assert(
+        []
+        {
+            const auto it{ invalid_utf8.begin() + 2 };
+            return not next_char32(it, invalid_utf8.end())
+                .error()
+                .message(it, invalid_utf8.end())
+                .empty();
+        }()
+            );
+    // prev_char32_error.
+    static_assert(
+        []
+        {
+            return not prev_char32(invalid_utf8.end(), invalid_utf8.begin())
+                .error()
+                .message()
+                .empty();
+        }()
+            );
+    SUCCEED();
+}
+
 int
     main(
         int   argc,
