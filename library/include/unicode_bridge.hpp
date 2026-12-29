@@ -6226,35 +6226,27 @@ constexpr std::conditional_t<
     using namespace std;
     if (iterator_arg == itt_end_arg)
     {
-        if constexpr (Return_Reason)
-        {
-            return unexpected(next_char32_error{
-                .error_code
-                = next_char32_error::next_char32_error_code::iterator_end,
-                .detail = forward_scan_unicode_error{}
-            });
-        }
-        else
-        {
-            return nullopt;
-        }
-    }
-    else
-    {
-        return convert_error<Return_Reason>(
-            forward_scan_for_next_char32<Return_Reason>(
-                iterator_arg, itt_end_arg
-            ),
-            [](const forward_scan_unicode_error& e)
+        return fail<Return_Reason>(
+            []
             {
                 return next_char32_error{
                     .error_code
-                    = next_char32_error::next_char32_error_code::unicode_error,
-                    .detail = e
+                    = next_char32_error::next_char32_error_code::iterator_end
                 };
             }
         );
     }
+    return convert_error<Return_Reason>(
+        forward_scan_for_next_char32<Return_Reason>(iterator_arg, itt_end_arg),
+        [](const forward_scan_unicode_error& e)
+        {
+            return next_char32_error{
+                .error_code
+                = next_char32_error::next_char32_error_code::unicode_error,
+                .detail = e
+            };
+        }
+    );
 }
 
 template <bool Return_Reason, typename T>
@@ -6273,39 +6265,30 @@ constexpr std::conditional_t<
     using CharT = std::iterator_traits<T>::value_type;
     if (iterator_arg == iterator_begin_arg)
     {
-        if constexpr (Return_Reason)
-        {
-            return unexpected(prev_char32_error{
-                .error_code
-                = prev_char32_error::prev_char32_error_code::iterator_end
-            });
-        }
-        else
-        {
-            return nullopt;
-        }
+        return fail<Return_Reason>(
+            []
+            {
+                return prev_char32_error{
+                    .error_code
+                    = prev_char32_error::prev_char32_error_code::iterator_end
+                };
+            }
+        );
     }
     auto local_iterator = std::prev(iterator_arg);
     if constexpr (same_as<CharT, char32_t> || is_wchar_and_32_bit_c<CharT>)
     {
-        auto result = process_utf32<Return_Reason>(local_iterator);
-        if constexpr (Return_Reason)
-        {
-            return result.transform_error(
-                [](const basic_unicode_error& e)
-                {
-                    return prev_char32_error{
-                        .detail     = e,
-                        .error_code = prev_char32_error::
-                            prev_char32_error_code::base_unicode_error
-                    };
-                }
-            );
-        }
-        else
-        {
-            return result;
-        }
+        return convert_error<Return_Reason>(
+            process_utf32<Return_Reason>(local_iterator),
+            [](const basic_unicode_error& e)
+            {
+                return prev_char32_error{
+                    .detail = e,
+                    .error_code = prev_char32_error::
+                        prev_char32_error_code::base_unicode_error
+                };
+            }
+        );
     }
     else if constexpr (same_as<CharT, char16_t> || is_wchar_and_16_bit_c<CharT>)
     {
