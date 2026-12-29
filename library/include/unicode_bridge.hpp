@@ -856,9 +856,10 @@ public:
     };
 public:
     //! Internal enum which represents the type of error.
-    forward_scan_unicode_error_code error_code;
+    forward_scan_unicode_error_code error_code
+        = forward_scan_unicode_error_code::generic_error;
     //! Internal basic_unicode_error, which holds all the data about the error.
-    basic_unicode_error detail;
+    basic_unicode_error detail = {};
 private:
     /*!
      * @brief Given a character index and a string object, creates the error
@@ -1265,7 +1266,7 @@ public:
     };
 public:
     //! Encodes all the error data.
-    basic_unicode_error detail;
+    basic_unicode_error detail = {};
     //! Encodes the error itself.
     prev_char32_error_code error_code;
     /*!
@@ -1364,16 +1365,16 @@ public:
     forward_scan_unicode_error detail;
     //! For erros where hex digits are expected, this is how many digits were
     //! read.
-    std::size_t n_hex_digits_read;
+    std::size_t n_hex_digits_read     = 0;
     //! For errors where hex digits are expected, this is the number that was
     //! expected.
-    std::size_t n_hex_digits_required;
+    std::size_t n_hex_digits_required = 0;
     //! The position in the input, in code units, where the character or hex
     //! sequence being parsed begins.
-    std::size_t character_index;
+    std::size_t character_index       = 0;
     //! The hexadecimal digits read before the error (hex escapes only). Only
     //! the first n_hex_digits_read are meaningful.
-    std::array<char, 8> hex_digits;
+    std::array<char, 8> hex_digits    = {};
     //! The output character type.
     character_type_enum character_output_type;
     /*!
@@ -5015,7 +5016,7 @@ constexpr std::optional<
                     .error_code = unicode_to_ascii_error::
                         unicode_to_ascii_error_code::non_ascii_character_found,
                     .detail
-                    = unicode_conversion_error{.detail = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = decoded_char_as_basic_unicode_error<CharT>(string_iterator, char32, n_units)}, .character_index = idx}
+                    = unicode_conversion_error{.detail = forward_scan_unicode_error{.detail = decoded_char_as_basic_unicode_error<CharT>(string_iterator, char32, n_units)}, .character_index = idx}
                 });
             }
             else
@@ -5604,7 +5605,6 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
 {
     using namespace std;
     using namespace UB_NS_INTERNAL;
-    using CharT = std::iter_value_t<IteratorType>;
     return next_char32_internal_with_iterator_checking<return_reason_v<Policy>>(
         iterator_arg, itt_end_arg
     );
@@ -6231,8 +6231,7 @@ constexpr std::conditional_t<
             return unexpected(next_char32_error{
                 .error_code
                 = next_char32_error::next_char32_error_code::iterator_end,
-                .detail
-                = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{}}
+                .detail = forward_scan_unicode_error{}
             });
         }
         else
@@ -6277,7 +6276,6 @@ constexpr std::conditional_t<
         if constexpr (Return_Reason)
         {
             return unexpected(prev_char32_error{
-                .detail = basic_unicode_error{},
                 .error_code
                 = prev_char32_error::prev_char32_error_code::iterator_end
             });
@@ -6593,7 +6591,7 @@ constexpr std::conditional_t<
         return from_formatted_string_error{
             .error_code = code_arg,
             .detail
-            = forward_scan_unicode_error{.error_code = forward_scan_unicode_error::forward_scan_unicode_error_code::generic_error, .detail = basic_unicode_error{.char32_character = char32_arg, .character_type = to_enum<InputChar>()}},
+            = forward_scan_unicode_error{.detail = basic_unicode_error{.char32_character = char32_arg, .character_type = to_enum<InputChar>()}},
             .n_hex_digits_read     = n_hex_digits_read_arg,
             .n_hex_digits_required = n_hex_digits_required_arg,
             .character_index       = current_pos_arg,
