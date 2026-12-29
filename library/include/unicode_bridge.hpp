@@ -3307,6 +3307,27 @@ constexpr std::u8string
         const character_type_enum character_type_arg,
         const String_Type&        string_type_arg
     ) noexcept;
+
+constexpr std::u8string
+    small_ordinal_as_string(
+        std::size_t number_arg
+    ) noexcept
+{
+    switch (number_arg)
+    {
+    case 1:
+        return u8"first";
+    case 2:
+        return u8"second";
+    case 3:
+        return u8"third";
+    case 4:
+        return u8"fourth";
+    default:
+        return u8"zeroth";
+    }
+}
+
 constexpr std::u8string
     small_number_as_string(std::size_t number_arg) noexcept;
 constexpr std::u8string
@@ -3359,6 +3380,27 @@ constexpr std::vector<std::pair<char8_t, size_t>>
     }
 }
 
+/*!
+ * @brief Gets the separator to put before item idx_arg of a list of
+ * n_items_arg items, written as "a", "a and b", or "a, b and c".
+ *
+ * @param idx_arg The index of the item about to be appended.
+ * @param n_items_arg The number of items in the list.
+ * @return "" before the first item, " and " before the last, otherwise ", ".
+ */
+constexpr std::u8string_view
+    list_separator(
+        const std::size_t idx_arg,
+        const std::size_t n_items_arg
+    ) noexcept
+{
+    if (idx_arg == 0)
+    {
+        return u8"";
+    }
+    return idx_arg + 1 == n_items_arg ? u8" and " : u8", ";
+}
+
 constexpr std::u8string
     escape_sequence_list(
         bool ascii_output_arg
@@ -3366,61 +3408,33 @@ constexpr std::u8string
 {
     using namespace std;
     constexpr auto escape_sequences_var = escape_sequences();
-    u8string       msg;
-    size_t         idx          = 1;
-    auto   hex_escape_sequences = get_hex_escape_sequences(ascii_output_arg);
-    size_t total_escape_sequences
-        = escape_sequences_var.size() + hex_escape_sequences.size();
+    const auto     hex_escape_sequences
+        = get_hex_escape_sequences(ascii_output_arg);
+    const size_t n_hex_escape_sequences{hex_escape_sequences.size()};
+    const size_t total_escape_sequences{
+        escape_sequences_var.size() + n_hex_escape_sequences
+    };
+    u8string msg;
+    size_t   idx{0};
+    auto     append_escape_sequence = [&](const char8_t escape_char_arg)
+    {
+        msg.append(list_separator(idx++, total_escape_sequences));
+        msg.append(u8"'\\");
+        msg.push_back(escape_char_arg);
+        msg.append(u8"'");
+    };
     for (const auto& escape_sequence : escape_sequences_var)
     {
-        msg.append(u8"'\\");
-        msg.push_back(get<0>(escape_sequence));
-        msg.append(u8"'");
-        if (idx + 1 == total_escape_sequences)
-        {
-            msg.append(u8" and ");
-        }
-        else
-        {
-            msg.append(u8", ");
-        }
-        ++idx;
+        append_escape_sequence(get<0>(escape_sequence));
     }
     u8string second_msg;
-    size_t   jdx = 1;
-    for (const auto& hex_escape_sequence : hex_escape_sequences)
+    for (size_t jdx{0}; jdx < n_hex_escape_sequences; ++jdx)
     {
-        msg.append(u8"'\\");
-        msg.push_back(get<0>(hex_escape_sequence));
-        msg.append(u8"'");
-        if (idx < total_escape_sequences)
-        {
-            if (idx + 1 == total_escape_sequences)
-            {
-                msg.append(u8" and ");
-            }
-            else
-            {
-                msg.append(u8", ");
-            }
-        }
-        idx++;
-        second_msg.append(small_number_as_string(get<1>(hex_escape_sequence)));
-        if (hex_escape_sequences.size() > 1)
-        {
-            if (jdx < hex_escape_sequences.size())
-            {
-                if (jdx + 1 == hex_escape_sequences.size())
-                {
-                    second_msg.append(u8" and ");
-                }
-                else
-                {
-                    second_msg.append(u8", ");
-                }
-            }
-        }
-        jdx++;
+        append_escape_sequence(get<0>(hex_escape_sequences[jdx]));
+        second_msg.append(list_separator(jdx, n_hex_escape_sequences));
+        second_msg.append(
+            small_number_as_string(get<1>(hex_escape_sequences[jdx]))
+        );
     }
     msg.append(u8" (the last");
     if (hex_escape_sequences.size() > 1)
@@ -3625,22 +3639,17 @@ constexpr std::u8string
         const size_t found    = detail.auxiliary_data;
         const size_t expected = utf8_sequence_length(u8_code_points[0]);
         const size_t missing  = expected - found;
-        constexpr const char8_t* sequence_sizes[]
-            = {u8"two", u8"three", u8"four"};
-        constexpr const char8_t* ordinals[]
-            = {u8"first", u8"second", u8"third"};
-        constexpr const char8_t* counts[] = {u8"one", u8"two", u8"three"};
         begin_str(chars_to_hex(u8_code_points, found), found);
         msg.append(
             found == 1 ? u8" was found to be a valid leading byte, indicating "
                          u8"the start of a "
                        : u8" form the start of a "
         );
-        msg.append(sequence_sizes[expected - 2]);
+        msg.append(small_number_as_string(expected));
         msg.append(u8"-byte sequence. However, the input ended after the ");
-        msg.append(ordinals[found - 1]);
+        msg.append(small_ordinal_as_string(found));
         msg.append(u8" code unit — ");
-        msg.append(counts[missing - 1]);
+        msg.append(small_number_as_string(missing));
         msg.append(found == 1 ? u8"" : u8" further");
         msg.append(
             missing == 1 ? u8" continuation byte was expected but was not "
@@ -3656,11 +3665,7 @@ constexpr std::u8string
     {
         // auxillery_data is the sequence's length. Every byte after the
         // leading byte that is not a continuation byte is invalid.
-        const size_t             sequence_size = detail.auxiliary_data;
-        constexpr const char8_t* sequence_sizes[]
-            = {u8"two", u8"three", u8"four"};
-        constexpr const char8_t* ordinals[]
-            = {u8"first", u8"second", u8"third", u8"fourth"};
+        const size_t     sequence_size = detail.auxiliary_data;
         array<size_t, 3> invalid_indexes{};
         size_t           n_invalid{0};
         for (size_t idx{1}; idx < sequence_size; ++idx)
@@ -3674,14 +3679,11 @@ constexpr std::u8string
         u8string invalid_code_points;
         for (size_t idx{0}; idx < n_invalid; ++idx)
         {
-            if (idx > 0)
-            {
-                const char8_t* separator
-                    = (idx + 1 == n_invalid) ? u8" and " : u8", ";
-                invalid_positions.append(separator);
-                invalid_code_points.append(separator);
-            }
-            invalid_positions.append(ordinals[invalid_indexes[idx]]);
+            invalid_positions.append(list_separator(idx, n_invalid));
+            invalid_code_points.append(list_separator(idx, n_invalid));
+            invalid_positions.append(
+                small_ordinal_as_string(invalid_indexes[idx] + 1)
+            );
             invalid_code_points.append(
                 make_hex_from_char<
                     true,
@@ -3691,7 +3693,7 @@ constexpr std::u8string
         }
         begin_str(chars_to_hex(u8_code_points, sequence_size), sequence_size);
         msg.append(u8" form the start of a ");
-        msg.append(sequence_sizes[sequence_size - 2]);
+        msg.append(small_number_as_string(sequence_size));
         msg.append(u8"-byte sequence. The ");
         msg.append(invalid_positions);
         msg.append(n_invalid == 1 ? u8" code unit (" : u8" code units (");
@@ -6283,9 +6285,9 @@ constexpr std::conditional_t<
             [](const basic_unicode_error& e)
             {
                 return prev_char32_error{
-                    .detail = e,
-                    .error_code = prev_char32_error::
-                        prev_char32_error_code::base_unicode_error
+                    .detail     = e,
+                    .error_code = prev_char32_error::prev_char32_error_code::
+                        base_unicode_error
                 };
             }
         );
