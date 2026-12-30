@@ -9,11 +9,9 @@
 #include <optional>
 #include <ostream>
 #include <string>
-#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
-#include <vector>
 // For std::memcpy
 #include <cstring>
 #include <span>
@@ -96,9 +94,6 @@
 /**
  * @namespace unicode_bridge
  * @brief The public API of unicode_bridge.
- *
- * REWRITE
- * CAN BE MOVED TO DOCS GROUP.DOX.
  */
 UNICODE_BRIDGE_NS_BEGIN
 
@@ -181,38 +176,21 @@ using char_type_of_t =
     typename UB_NS_INTERNAL::char_type_of<std::decay_t<StringLike>>::type;
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
-// ---- Empty structs used for concepts ----
 /*!
- * @brief Tag type that identifies the input as a whole string, so that the
- * positions in error messages are given as code unit indexes (e.g. "the 3rd
- * code unit").
+ * @brief How an error message describes the position of an error.
  */
-struct string_arg
-{};
-
-/*!
- * @brief Tag type that identifies the input as a forward iterator, so that
- * error messages describe the error succeeding the current iterator position.
- */
-struct forward_iterator_arg
-{};
-
-/*!
- * @brief Tag type that identifies the input as a backwards iterator, so that
- * error messages describe the error preceding the current iterator position.
- */
-struct backward_iterator_arg
-{};
-
-/*!
- * @brief Concept to recognise one of the three tag types string_arg,
- * forward_iterator_arg or backward_iterator_arg.
- * @tparam Arg_Type The type to check.
- */
-template <typename Arg_Type>
-concept is_arg_type_c = std::same_as<Arg_Type, string_arg>
-                        || std::same_as<Arg_Type, forward_iterator_arg>
-                        || std::same_as<Arg_Type, backward_iterator_arg>;
+    enum class position_style
+{
+    //! The input is a whole string, so positions are given as code unit
+    //! indexes (e.g. "the 3rd code unit").
+    string,
+    //! The input is a forward iterator, so the message describes the code
+    //! units at the current iterator position.
+    forward_iterator,
+    //! The input is a backward iterator, so the message describes the code
+    //! units immediately preceding the current iterator position.
+    backward_iterator
+};
 UNICODE_BRIDGE_INTERNAL_NS_END
 
 // ---- Concepts ----
@@ -249,7 +227,6 @@ UNICODE_BRIDGE_INTERNAL_NS_BEGIN
  *
  * Specializations provided for:
  * -  std::monostate. This represents the absence of a valid type.
- * -  A pair of input iterators, representing some substring.
  * -  A type that has a valid alias of char_type_of_t.
  *
  * The primary template is empty (it has no `type` member), so
@@ -273,21 +250,6 @@ template <>
 struct string_arg_char_type<std::monostate>
 {
     using type = void;
-};
-
-/*!
- * @brief Partial specialization of the type trait string_arg_char_type for
- * std::pair of iterators.
- *
- * Uses std::iter_value_t to obtain the underlying character type.
- *
- * @tparam Itt The iterator type.
- */
-template <typename Itt>
-requires std::input_iterator<Itt>
-struct string_arg_char_type<std::pair<Itt, Itt>>
-{
-    using type = std::iter_value_t<Itt>;
 };
 
 /*!
@@ -410,9 +372,6 @@ struct prev_char32_error;
 struct unicode_to_ascii_error;
 struct next_char32_error;
 struct from_formatted_string_error;
-UNICODE_BRIDGE_INTERNAL_NS_BEGIN
-// ---- Internal namespace forward declarations ----
-UNICODE_BRIDGE_INTERNAL_NS_END
 
 // ---- Type Synonyms ----
 /*!
@@ -730,22 +689,21 @@ private:
      * This function specifically creates the messages for the enums in
      * basic_unicode_error_code.
      *
-     * The string object can either be a std::monostate (no string), a pair of
-     * iterators, or a single string_view.
+     * The string object can either be a std::monostate (no string) or a single
+     * string_view.
      *
      * Note that this will only work correctly on error enums explicitly defined
      * by the basic_unicode_error_code, except generic_error.
      * @tparam String_Type The string type. Must adhere to
      * is_complete_unicode_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
+     * @tparam Position The argument type. Tells the function what order the
      * iterator is in (if the string argument is an iterator).
      * @param character_index_arg The first index of the byte of interest.
      * @param string_arg The string of interest.
      * @return The error message representing the object.
      */
-    template <typename Arg_Type, typename String_Type>
+    template <UB_NS_INTERNAL::position_style Position, typename String_Type>
     requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-             && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
     [[nodiscard]]
     constexpr std::u8string
         internal_message(
@@ -773,7 +731,7 @@ public:
      * @brief Error codes for the encoding errors that can be found when
      * reading a Unicode string forwards (left to right).
      *
-     * The comments show which parts of error() (the contained
+     * The comments show which parts of detail (the contained
      * basic_unicode_error) are meaningful for each error.
      */
     enum class forward_scan_unicode_error_code : uint8_t
@@ -813,7 +771,7 @@ public:
          * Uses:
          * - detail.u8_code_points (index 0, indexes {0,1}, or indexes
          * {0,1,2}).
-         * - detail.auxillery_data. The number of bytes found (1 to 3). The
+         * - detail.auxiliary_data. The number of bytes found (1 to 3). The
          * number expected comes from the leading byte.
          */
         truncated_sequence,
@@ -827,7 +785,7 @@ public:
          *
          * Uses:
          * - detail.u8_code_points (from indexes {0,1} up to {0,1,2,3}).
-         * - detail.auxillery_data. The sequence's length (2 to 4), as given by
+         * - detail.auxiliary_data. The sequence's length (2 to 4), as given by
          * the leading byte. The invalid bytes are the ones after the leading
          * byte that are not continuation bytes.
          */
@@ -904,15 +862,14 @@ private:
      * by the containing error type.
      * @tparam String_Type The string type. Must adhere to
      * is_complete_unicode_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
+     * @tparam Position The argument type. Tells the function what order the
      * iterator is in (if the string argument is an iterator).
      * @param character_index_arg The first index of the byte of interest.
      * @param string_arg The string of interest.
      * @return The error message representing the object.
      */
-    template <typename Arg_Type, typename String_Type>
+    template <UB_NS_INTERNAL::position_style Position, typename String_Type>
     requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-             && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
     [[nodiscard]]
     constexpr std::u8string
         message(
@@ -947,14 +904,13 @@ private:
      *
      * @tparam String_Type The string type. Must adhere to
      * is_complete_unicode_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
+     * @tparam Position The argument type. Tells the function what order the
      * iterator is in (if the string argument is an iterator).
      * @param str_arg The string of interest.
      * @return The error message representing the object.
      */
-    template <typename Arg_Type, typename String_Type>
+    template <UB_NS_INTERNAL::position_style Position, typename String_Type>
     requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-             && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
     [[nodiscard]]
     constexpr std::u8string
         message(const String_Type& str_arg) const noexcept;
@@ -1010,14 +966,13 @@ private:
      *
      * @tparam String_Type The string type. Must adhere to
      * is_complete_ascii_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
+     * @tparam Position The argument type. Tells the function what order the
      * iterator is in (if the string argument is an iterator).
      * @param str_arg The string of interest.
      * @return The error message representing the object.
      */
-    template <typename Arg_Type, typename String_Type>
+    template <UB_NS_INTERNAL::position_style Position, typename String_Type>
     requires UB_NS_INTERNAL::is_complete_ascii_string_arg_type_c<String_Type>
-             && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
     [[nodiscard]]
     constexpr std::u8string
         message(const String_Type& str_arg) const;
@@ -1061,18 +1016,16 @@ public:
      * @brief Enum representing the different types of error this class can
      * represent.
      */
-    enum unicode_to_ascii_error_code
+    enum class unicode_to_ascii_error_code
     {
         /*!
-         * @brief The UTF-16 input is valid, but contains a character outside
-         * ASCII.
          * @brief The input is valid Unicode, but contains a character outside
          * ASCII. detail.detail.detail.character_type records which encoding
          * the input was in.
          */
         non_ascii_character_found,
         /*!
-         * @brief The input is not valid Unicode; error() describes the
+         * @brief The input is not valid Unicode; detail describes the
          * problem.
          */
         invalid_unicode_character
@@ -1082,11 +1035,6 @@ public:
     unicode_to_ascii_error_code error_code;
     //! Local variable containing all the error data.
     unicode_conversion_error detail;
-    /*!
-     * @brief Constructor
-     * @param code_arg Value to set _code to
-     * @param error_arg Value to set detail to.
-     */
 private:
     /*!
      * @brief Given a Unicode string object, creates the error
@@ -1167,11 +1115,6 @@ public:
     next_char32_error_code error_code;
     //! Local variable encoding certain types of error.
     forward_scan_unicode_error detail = {};
-    /*!
-     * @brief Constructor.
-     * @param code_arg Value to set _code to.
-     * @param error_arg Value to set detail to.
-     */
 private:
     /*!
      * @brief Given a Unicode string object, creates the error
@@ -1182,12 +1125,12 @@ private:
      *
      * @tparam String_Type The string type. Must adhere to
      * is_complete_unicode_string_arg_type_c.
-     * @tparam Arg_Type The argument type. Tells the function what order the
+     * @tparam Position The argument type. Tells the function what order the
      * iterator is in (if the string argument is an iterator).
      * @param str_arg The string of interest.
      * @return The error message representing the object.
      */
-    template <typename Arg_Type, typename String_Type>
+    template <UB_NS_INTERNAL::position_style Position, typename String_Type>
     requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
     [[nodiscard]]
     constexpr std::u8string
@@ -1205,8 +1148,8 @@ public:
      * @return A string representative of the error.
      */
     template <typename IteratorType>
-    requires char_type_is_unicode_c<
-        std::iter_value_t<IteratorType>>
+    requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
+             && std::contiguous_iterator<IteratorType>
     [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_begin_arg, IteratorType itt_end_arg) const;
@@ -1293,11 +1236,11 @@ public:
          */
         unexpected_high_surrogate
     };
-public:
     //! Encodes all the error data.
     basic_unicode_error detail = {};
     //! Encodes the error itself.
     prev_char32_error_code error_code;
+private:
     /*!
      * @brief Given a Unicode string object, creates the error
      * message for the object.
@@ -1329,8 +1272,8 @@ public:
      * @return The error message representative of this object.
      */
     template <typename IteratorType>
-    requires char_type_is_unicode_c<
-        std::iter_value_t<IteratorType>>
+    requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
+             && std::contiguous_iterator<IteratorType>
     [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_end_arg, IteratorType itt_begin_arg) const;
@@ -1387,12 +1330,11 @@ public:
         //! processed.
         end_of_input
     };
-public:
     //! The enum representing the error.
     error_code_enum error_code;
     //! A structure representing the error's values.
     forward_scan_unicode_error detail;
-    //! For erros where hex digits are expected, this is how many digits were
+    //! For errors where hex digits are expected, this is how many digits were
     //! read.
     std::size_t n_hex_digits_read     = 0;
     //! For errors where hex digits are expected, this is the number that was
@@ -1406,30 +1348,19 @@ public:
     std::array<char, 8> hex_digits    = {};
     //! The output character type.
     character_type_enum character_output_type;
-    /*!
-     * @brief Constructor for the error.
-     * @param code_arg The error code.
-     * @param forward_scan_error_arg The forward_scan argument.
-     * @param string_arg The ASCII characters.
-     * @param numeric_values_arg The array of size_t values.
-     * @param char32_arg The UTF-32 character.
-     * @param character_output_type_arg The output type.
-     */
 private:
     /*!
      * @brief Internal message creation function.
      *
      * Uses generics to have one source where the error is built.
      *
-     * @tparam ArgType The ArgType that denotes how the string is read. See
-     * is_arg_type_c.
+      * @tparam Position How the message describes the position of the error.
      * @tparam String_Type The string type used to build the error message.
      * @param string_type_arg The string used to build the error message.
      * @return A string representing this object.
      */
-    template <typename ArgType, typename String_Type>
+    template <UB_NS_INTERNAL::position_style Position, typename String_Type>
     requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-             && UB_NS_INTERNAL::is_arg_type_c<ArgType>
     [[nodiscard]]
     constexpr std::u8string
         message_internal(const String_Type& string_type_arg) const;
@@ -1447,8 +1378,8 @@ public:
      * @return A string representing the error.
      */
     template <typename IteratorType>
-    requires char_type_is_unicode_c<
-        std::iter_value_t<IteratorType>>
+    requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
+             && std::contiguous_iterator<IteratorType>
     [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_begin_arg, IteratorType itt_end_arg) const;
@@ -2013,8 +1944,7 @@ constexpr std::size_t
  * describing why decoding failed.
  */
 template <typename Policy = with_error, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
@@ -2034,8 +1964,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
  * @return The code point, or the error describing why decoding failed.
  */
 template <typename Policy = with_error, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, char32_t, next_char32_error>
@@ -2063,8 +1992,7 @@ constexpr result_t<Policy, char32_t, next_char32_error>
  * describing why decoding failed.
  */
 template <typename Policy = with_error, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
@@ -2086,8 +2014,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
  * @return The code point, or the error describing why decoding failed.
  */
 template <typename Policy = with_error, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, char32_t, prev_char32_error>
@@ -2195,8 +2122,7 @@ template <
     typename OutputChar,
     typename Policy = with_error,
     typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
          && is_char_type_c<OutputChar>
 [[nodiscard]]
@@ -2249,12 +2175,12 @@ constexpr OutputChar
  * @param arg The string or character to append.
  */
 template <typename OutputChar, typename ArgType>
-    requires is_char_type_c<OutputChar>&& string_or_char_c<ArgType>
+requires is_char_type_c<OutputChar> && string_or_char_c<ArgType>
 constexpr void
-unchecked_ascii_append(
-    std::basic_string<OutputChar>& output_arg,
-    ArgType                        arg
-);
+    unchecked_ascii_append(
+        std::basic_string<OutputChar>& output_arg,
+        ArgType                        arg
+    );
 /*!
  * @brief Casts an ASCII string to a string of another character type, without
  * checking it.
@@ -2311,8 +2237,6 @@ constexpr bool
  * @brief A window into a string, as returned by
  * focused_string_info::make_focused_string().
  *
- * Its members are in the same order as the tuple it replaces, so structured
- * bindings work as before :
  * @code
  * auto [more_on_left, more_on_right, window] = info.make_focused_string(str);
  * @endcode
@@ -2822,7 +2746,7 @@ enum class hex_padding
 {
     full_width,  // 2 * sizeof(T):
     min_four,    // Minimum 4.
-    value_based, // fits in 2/4/8 bits -> min 2/4/8
+    value_based, // needs 2/4/8 bits -> min 2/4/8
     exactly_two, // Exactly 2.
 };
 
@@ -3059,8 +2983,7 @@ constexpr std::conditional_t<
     std::optional<std::basic_string<OutputChar>>>
     from_formatted_unicode_string_internal(ArgType str_arg) noexcept;
 template <bool Return_Reason, typename OutputChar, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && is_char_type_c<OutputChar>
 constexpr std::conditional_t<
     Return_Reason,
@@ -3237,9 +3160,8 @@ constexpr std::u8string_view
     }
 }
 
-template <typename Arg_Type, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-         && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
 constexpr std::u8string
     generic_begin_str(
         const std::size_t         character_index_arg,
@@ -3282,6 +3204,9 @@ constexpr std::u8string_view
     leading_byte_ranges_msg() noexcept;
 constexpr std::u8string_view
     end_iterator_msg() noexcept;
+constexpr void
+    append_quoted_char(std::u8string& msg_arg, const char32_t char_arg)
+        noexcept;
 
 constexpr std::array<std::pair<char8_t, char8_t>, 11>
     escape_sequences() noexcept
@@ -3397,9 +3322,8 @@ UNICODE_BRIDGE_NS_END
 // ---- Implementations ---- //
 UNICODE_BRIDGE_NS_BEGIN
 
-template <typename Arg_Type, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-         && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
 constexpr std::u8string
     basic_unicode_error::internal_message(
         const std::size_t  character_index_arg,
@@ -3428,7 +3352,7 @@ constexpr std::u8string
     auto utf8_begin_str
         = [&](const u8string& chars_as_hex, const size_t n_code_units)
     {
-        msg.append(generic_begin_str<Arg_Type>(
+        msg.append(generic_begin_str<Position>(
             character_index_arg,
             chars_as_hex,
             n_code_units,
@@ -3450,7 +3374,7 @@ constexpr std::u8string
                 char32_character
             )
         );
-        msg.append(generic_begin_str<Arg_Type>(
+        msg.append(generic_begin_str<Position>(
             character_index_arg, chars_as_hex, 1, character_type, string_arg
         ));
         msg.append(u8" decodes to ");
@@ -3517,9 +3441,8 @@ constexpr std::u8string
     return msg;
 }
 
-template <typename Arg_Type, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-         && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
 constexpr std::u8string
     forward_scan_unicode_error::message(
         const std::size_t  character_index_arg,
@@ -3533,7 +3456,7 @@ constexpr std::u8string
     auto     begin_str
         = [&](const u8string& chars_as_hex, const size_t n_code_units)
     {
-        msg.append(generic_begin_str<Arg_Type>(
+        msg.append(generic_begin_str<Position>(
             character_index_arg,
             chars_as_hex,
             n_code_units,
@@ -3563,7 +3486,7 @@ constexpr std::u8string
     break;
     case truncated_sequence:
     {
-        // auxillery_data is the number of bytes found; the leading byte gives
+        // auxiliary_data is the number of bytes found; the leading byte gives
         // the number expected.
         const size_t found    = detail.auxiliary_data;
         const size_t expected = utf8_sequence_length(u8_code_points[0]);
@@ -3592,7 +3515,7 @@ constexpr std::u8string
     break;
     case invalid_continuation_byte:
     {
-        // auxillery_data is the sequence's length. Every byte after the
+        // auxiliary_data is the sequence's length. Every byte after the
         // leading byte that is not a continuation byte is invalid.
         const size_t     sequence_size = detail.auxiliary_data;
         array<size_t, 3> invalid_indexes{};
@@ -3698,7 +3621,7 @@ constexpr std::u8string
     break;
     case basic_unicode_error:
         msg.append(
-            detail.internal_message<Arg_Type>(character_index_arg, string_arg)
+            detail.internal_message<Position>(character_index_arg, string_arg)
         );
         break;
     case generic_error:
@@ -3708,23 +3631,22 @@ constexpr std::u8string
     return msg;
 }
 
-template <typename Arg_Type, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-         && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
 constexpr std::u8string
     unicode_conversion_error::message(
         const String_Type& str_arg
     ) const noexcept
 {
     using namespace UB_NS_INTERNAL;
-    return detail.message<string_arg>(character_index, str_arg);
+    return detail.message<position_style::string>(character_index, str_arg);
 }
 
 constexpr std::u8string
     unicode_conversion_error::message() const noexcept
 {
     using namespace UB_NS_INTERNAL;
-    return message<string_arg>(std::monostate{});
+    return message<position_style::string>(std::monostate{});
 }
 
 template <typename ArgType>
@@ -3735,7 +3657,7 @@ constexpr std::u8string
     ) const noexcept
 {
     using namespace UB_NS_INTERNAL;
-    return message<string_arg>(as_string_view(str_arg));
+    return message<position_style::string>(as_string_view(str_arg));
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
@@ -3783,9 +3705,8 @@ constexpr std::pair<std::u8string, std::size_t>
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_END
-template <typename ArgType, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-         && UB_NS_INTERNAL::is_arg_type_c<ArgType>
 constexpr std::u8string
     from_formatted_string_error::message_internal(
         const String_Type& string_type_arg
@@ -3829,6 +3750,18 @@ constexpr std::u8string
         }
         return make_pair(escape_it->first, sequence);
     };
+    auto append_digits_read = [&](u8string& msg_arg, const size_t n_arg)
+    {
+        msg_arg.append(small_number_as_string(n_arg));
+        msg_arg.append(
+            n_arg == 1 ? u8" hexadecimal digit (\""
+                       : u8" hexadecimal digits (\""
+        );
+        unchecked_ascii_append(
+            msg_arg, std::string_view(hex_digits.data(), n_arg)
+        );
+        msg_arg.append(n_arg == 1 ? u8"\") was read" : u8"\") were read");
+    };
     auto& char32 = detail.detail.char32_character;
     switch (error_code)
     {
@@ -3841,7 +3774,7 @@ constexpr std::u8string
             u32string_view(sequence, std::size(sequence)),
             detail.detail.character_type
         );
-        u8string msg = generic_begin_str<ArgType>(
+        u8string msg = generic_begin_str<Position>(
             character_index,
             units_as_hex,
             n_units,
@@ -3854,13 +3787,7 @@ constexpr std::u8string
                 char32
             )
         );
-        const auto special = special_char_as_string<char32_t>(char32);
-        if (not special.has_value() || special->size() <= 2)
-        {
-            msg.append(u8" ('");
-            msg.append(to_formatted_unicode_string<char8_t>(char32));
-            msg.append(u8"')");
-        }
+        append_quoted_char(msg, char32);
         msg.append(
             ascii_output && (char32 == U'u' || char32 == U'U')
                 ? u8". However, this escape sequence is only recognised when "
@@ -3890,7 +3817,7 @@ constexpr std::u8string
             sequence, detail.detail.character_type
         );
 
-        u8string msg = generic_begin_str<ArgType>(
+        u8string msg = generic_begin_str<Position>(
             character_index,
             units_as_hex,
             n_units,
@@ -3909,19 +3836,8 @@ constexpr std::u8string
         else
         {
             msg.append(u8"after only ");
-            msg.append(small_number_as_string(this->n_hex_digits_read));
-            msg.append(
-                this->n_hex_digits_read == 1 ? u8" hexadecimal digit (\""
-                                             : u8" hexadecimal digits (\""
-            );
-            unchecked_ascii_append(
-                msg,
-                std::string_view(hex_digits.data(), this->n_hex_digits_read)
-            );
-            msg.append(
-                this->n_hex_digits_read == 1 ? u8"\") was read."
-                                             : u8"\") were read."
-            );
+            append_digits_read(msg, this->n_hex_digits_read);
+            msg.append(u8".");
         }
         msg.append(u8" As the escape sequence is incomplete, it cannot be "
                    u8"decoded, and the function was terminated.");
@@ -3933,7 +3849,7 @@ constexpr std::u8string
             = (character_output_type == character_type_enum::ascii);
         const auto [units_as_hex, n_units]
             = u32string_as_code_units_hex(U"\\", detail.detail.character_type);
-        u8string msg = generic_begin_str<ArgType>(
+        u8string msg = generic_begin_str<Position>(
             character_index,
             units_as_hex,
             n_units,
@@ -3962,7 +3878,7 @@ constexpr std::u8string
             sequence, detail.detail.character_type
         );
 
-        u8string msg = generic_begin_str<ArgType>(
+        u8string msg = generic_begin_str<Position>(
             character_index,
             units_as_hex,
             n_units,
@@ -3981,31 +3897,15 @@ constexpr std::u8string
         else
         {
             msg.append(u8"after ");
-            msg.append(small_number_as_string(n_digits_read));
-            msg.append(
-                n_digits_read == 1 ? u8" hexadecimal digit (\""
-                                   : u8" hexadecimal digits (\""
-            );
-            unchecked_ascii_append(
-                msg, std::string_view(hex_digits.data(), n_digits_read)
-            );
-            msg.append(
-                n_digits_read == 1 ? u8"\") was read, the next character, "
-                                   : u8"\") were read, the next character, "
-            );
+            append_digits_read(msg, n_digits_read);
+            msg.append(u8", the next character, ");
         }
         msg.append(
             make_hex_from_char<hex_padding::min_four, str_prefix::unicode_plus>(
                 char32
             )
         );
-        const auto special = special_char_as_string<char32_t>(char32);
-        if (not special.has_value() || special->size() <= 2)
-        {
-            msg.append(u8" ('");
-            msg.append(to_formatted_unicode_string<char8_t>(char32));
-            msg.append(u8"')");
-        }
+        append_quoted_char(msg, char32);
         msg.append(
             u8", is not a hexadecimal digit — hexadecimal digits must be "
             u8"inclusively between '0' and '9', 'a' and 'f', or 'A' and 'F'. "
@@ -4029,7 +3929,7 @@ constexpr std::u8string
             str_prefix::unicode_plus>(char32);
         const u8string_view output_name = utf_standard(character_output_type);
 
-        u8string            msg         = generic_begin_str<ArgType>(
+        u8string            msg         = generic_begin_str<Position>(
             character_index,
             units_as_hex,
             n_units,
@@ -4086,23 +3986,11 @@ constexpr std::u8string
         else
         {
             msg.append(u8"after ");
-            msg.append(small_number_as_string(n_digits_read));
-            msg.append(
-                n_digits_read == 1 ? u8" hexadecimal digit (\""
-                                   : u8" hexadecimal digits (\""
-            );
-            unchecked_ascii_append(
-                msg, std::string_view(hex_digits.data(), n_digits_read)
-            );
-            msg.append(
-                n_digits_read == 1 ? u8"\") was read, the next character could "
-                                     u8"not be decoded. "
-                                   : u8"\") were read, the next character "
-                                     u8"could not be decoded. "
-            );
+            append_digits_read(msg, n_digits_read);
+            msg.append(u8", the next character could not be decoded. ");
         }
         msg.append(
-            detail.template message<ArgType>(bad_unit_pos, string_type_arg)
+            detail.template message<Position>(bad_unit_pos, string_type_arg)
         );
         return msg;
     }
@@ -4119,12 +4007,12 @@ constexpr std::u8string
             u8"could not be decoded. "
         );
         msg.append(
-            detail.template message<ArgType>(bad_unit_pos, string_type_arg)
+            detail.template message<Position>(bad_unit_pos, string_type_arg)
         );
         return msg;
     }
     case invalid_unicode_char:
-        return detail.template message<ArgType>(
+        return detail.template message<Position>(
             character_index, string_type_arg
         );
     case ascii_out_of_range:
@@ -4136,7 +4024,7 @@ constexpr std::u8string
             hex_padding::min_four,
             str_prefix::unicode_plus>(char32);
 
-        u8string msg = generic_begin_str<ArgType>(
+        u8string msg = generic_begin_str<Position>(
             character_index,
             units_as_hex,
             n_units,
@@ -4146,15 +4034,7 @@ constexpr std::u8string
         msg.append(n_units == 1 ? u8" encodes" : u8" encode");
         msg.append(u8" the Unicode scalar value ");
         msg.append(codepoint_as_hex);
-
-        const auto special = special_char_as_string<char32_t>(char32);
-        if (not special.has_value() || special->size() <= 2)
-        {
-            msg.append(u8" ('");
-            msg.append(to_formatted_unicode_string<char8_t>(char32));
-            msg.append(u8"')");
-        }
-
+        append_quoted_char(msg, char32);
         msg.append(u8". However, the output type can only encode valid ASCII "
                    u8"values — valid ASCII values are inclusively between "
                    u8"U+0000 and U+007F. As ");
@@ -4170,8 +4050,8 @@ constexpr std::u8string
 }
 
 template <typename IteratorType>
-requires char_type_is_unicode_c<
-    std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
+         && std::contiguous_iterator<IteratorType>
 constexpr std::u8string
     from_formatted_string_error::message(
         IteratorType itt_begin_arg,
@@ -4180,7 +4060,9 @@ constexpr std::u8string
 {
     using namespace std;
     using namespace UB_NS_INTERNAL;
-    return message_internal<string_arg>(make_pair(itt_begin_arg, itt_end_arg));
+    return message_internal<position_style::string>(
+        basic_string_view(itt_begin_arg, itt_end_arg)
+    );
 }
 
 constexpr std::u8string
@@ -4188,7 +4070,7 @@ constexpr std::u8string
 {
     using namespace std;
     using namespace UB_NS_INTERNAL;
-    return message_internal<string_arg>(std::monostate{});
+    return message_internal<position_style::string>(std::monostate{});
 }
 
 template <typename ArgType>
@@ -4199,7 +4081,7 @@ constexpr std::u8string
     ) const noexcept
 {
     using namespace UB_NS_INTERNAL;
-    return message_internal<string_arg>(as_string_view(str_arg));
+    return message_internal<position_style::string>(as_string_view(str_arg));
 }
 
 template <typename Error_Type>
@@ -4347,9 +4229,8 @@ inline std::ostream&
     return ostream_arg;
 }
 
-template <typename Arg_Type, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_ascii_string_arg_type_c<String_Type>
-         && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
 constexpr std::u8string
     ascii_to_unicode_error::message(
         const String_Type& str_arg
@@ -4392,14 +4273,14 @@ constexpr std::u8string
     ) const noexcept
 {
     using namespace UB_NS_INTERNAL;
-    return message<string_arg>(as_string_view(str_arg));
+    return message<position_style::string>(as_string_view(str_arg));
 }
 
 constexpr std::u8string
     ascii_to_unicode_error::message() const
 {
     using namespace UB_NS_INTERNAL;
-    return message<forward_iterator_arg>(std::monostate{});
+    return message<position_style::forward_iterator>(std::monostate{});
 }
 
 template <typename String_Type>
@@ -4414,9 +4295,7 @@ constexpr std::u8string
     using namespace UB_NS_INTERNAL;
     u8string msg;
     auto&    basic_error_data{detail.detail.detail};
-    auto     has_special_encoding
-        = special_char_as_string<char32_t>(basic_error_data.char32_character);
-    auto print_func = [&]()
+    auto     print_func = [&]()
     {
         msg.append(u8" encode");
         msg.append(basic_error_data.auxiliary_data == 1 ? u8"s" : u8"");
@@ -4426,15 +4305,7 @@ constexpr std::u8string
                 basic_error_data.char32_character
             )
         );
-        if (has_special_encoding.has_value() == false
-            || has_special_encoding.value().size() <= 2)
-        {
-            msg.append(u8" ('");
-            msg.append(to_formatted_unicode_string<char8_t>(
-                basic_error_data.char32_character
-            ));
-            msg.append(u8"')");
-        }
+        append_quoted_char(msg, basic_error_data.char32_character);
         msg.append(
             u8". However, this function converts Unicode to ASCII — valid "
             u8"ASCII values are inclusively between U+0000 and U+007F. As "
@@ -4455,7 +4326,7 @@ constexpr std::u8string
             std::u32string_view(&basic_error_data.char32_character, 1),
             basic_error_data.character_type
         );
-        msg.append(generic_begin_str<string_arg>(
+        msg.append(generic_begin_str<position_style::string>(
             detail.character_index,
             units_as_hex,
             n_units,
@@ -4466,7 +4337,7 @@ constexpr std::u8string
         break;
     }
     case invalid_unicode_character:
-        msg.append(detail.message<string_arg>(str_arg));
+        msg.append(detail.message<position_style::string>(str_arg));
         break;
     }
     return msg;
@@ -4489,7 +4360,7 @@ constexpr std::u8string
     return internal_message(as_string_view(str_arg));
 }
 
-template <typename Arg_Type, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
 constexpr std::u8string
     next_char32_error::message(
@@ -4503,7 +4374,7 @@ constexpr std::u8string
     switch (error_code)
     {
     case unicode_error:
-        msg.append(detail.message<Arg_Type>(0, str_arg));
+        msg.append(detail.message<Position>(0, str_arg));
         break;
     case iterator_end:
         msg.append(end_iterator_msg());
@@ -4513,8 +4384,8 @@ constexpr std::u8string
 }
 
 template <typename IteratorType>
-requires char_type_is_unicode_c<
-    std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
+         && std::contiguous_iterator<IteratorType>
 constexpr std::u8string
     next_char32_error::message(
         IteratorType itt_begin_arg,
@@ -4523,7 +4394,9 @@ constexpr std::u8string
 {
     using namespace std;
     using namespace UB_NS_INTERNAL;
-    return message<forward_iterator_arg>(make_pair(itt_begin_arg, itt_end_arg));
+    return message<position_style::forward_iterator>(
+        basic_string_view(itt_begin_arg, itt_end_arg)
+    );
 }
 
 constexpr std::u8string
@@ -4531,7 +4404,7 @@ constexpr std::u8string
 {
     using namespace std;
     using namespace UB_NS_INTERNAL;
-    return message<forward_iterator_arg>(std::monostate{});
+    return message<position_style::forward_iterator>(std::monostate{});
 }
 
 template <typename String_Type>
@@ -4550,12 +4423,12 @@ constexpr std::u8string
     case base_unicode_error:
     {
         msg.append(
-            detail.internal_message<backward_iterator_arg>(0, string_type_arg)
+            detail.internal_message<position_style::backward_iterator>(0, string_type_arg)
         );
         break;
     }
     case no_valid_leading_byte_found:
-        msg.append(generic_begin_str<backward_iterator_arg>(
+        msg.append(generic_begin_str<position_style::backward_iterator>(
             0,
             chars_to_hex(detail.u8_code_points, 4),
             4,
@@ -4581,7 +4454,7 @@ constexpr std::u8string
         };
         const size_t expected_continuation{expected_sequence_length - 1};
         const bool   is_ascii{expected_sequence_length == 1};
-        msg.append(generic_begin_str<backward_iterator_arg>(
+        msg.append(generic_begin_str<position_style::backward_iterator>(
             0,
             chars_to_hex(detail.u8_code_points, total_units),
             total_units,
@@ -4655,7 +4528,7 @@ constexpr std::u8string
         const size_t  n_continuation_found{detail.auxiliary_data};
         const size_t  total_units{n_continuation_found + 1};
         const char8_t invalid_byte{detail.u8_code_points[0]};
-        msg.append(generic_begin_str<backward_iterator_arg>(
+        msg.append(generic_begin_str<position_style::backward_iterator>(
             0,
             chars_to_hex(detail.u8_code_points, total_units),
             total_units,
@@ -4704,7 +4577,7 @@ constexpr std::u8string
     case iterator_begin_reached_before_leading_byte:
     {
         const size_t n_continuation_found{detail.auxiliary_data};
-        msg.append(generic_begin_str<backward_iterator_arg>(
+        msg.append(generic_begin_str<position_style::backward_iterator>(
             0,
             chars_to_hex(detail.u8_code_points, n_continuation_found),
             n_continuation_found,
@@ -4733,7 +4606,7 @@ constexpr std::u8string
     break;
     case low_surrogate_then_start_of_stream:
     {
-        msg.append(generic_begin_str<backward_iterator_arg>(
+        msg.append(generic_begin_str<position_style::backward_iterator>(
             0,
             chars_to_hex(detail.u16_code_points, 1),
             1,
@@ -4757,7 +4630,7 @@ constexpr std::u8string
     break;
     case low_surrogate_not_preceded_by_high_surrogate:
     {
-        msg.append(generic_begin_str<backward_iterator_arg>(
+        msg.append(generic_begin_str<position_style::backward_iterator>(
             0,
             chars_to_hex(detail.u16_code_points, 2),
             2,
@@ -4786,7 +4659,7 @@ constexpr std::u8string
     }
     case unexpected_high_surrogate:
     {
-        msg.append(generic_begin_str<backward_iterator_arg>(
+        msg.append(generic_begin_str<position_style::backward_iterator>(
             0,
             chars_to_hex(detail.u16_code_points, 1),
             1,
@@ -4815,8 +4688,8 @@ constexpr std::u8string
 }
 
 template <typename IteratorType>
-requires char_type_is_unicode_c<
-    std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
+         && std::contiguous_iterator<IteratorType>
 constexpr std::u8string
     prev_char32_error::message(
         IteratorType itt_end_arg,
@@ -4824,7 +4697,7 @@ constexpr std::u8string
     ) const
 {
     using namespace std;
-    return message(make_pair(itt_end_arg, itt_begin_arg));
+    return message(basic_string_view(itt_begin_arg, itt_end_arg));
 }
 
 constexpr std::u8string
@@ -5429,8 +5302,7 @@ constexpr bool
 }
 
 template <typename Policy, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
     next_char32(
@@ -5446,8 +5318,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
 }
 
 template <typename Policy, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, char32_t, next_char32_error>
     next_char32_and_increment_iterator(
@@ -5462,8 +5333,7 @@ constexpr result_t<Policy, char32_t, next_char32_error>
 }
 
 template <typename Policy, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
     prev_char32(
@@ -5479,8 +5349,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
 }
 
 template <typename Policy, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, char32_t, prev_char32_error>
     prev_char32_and_decrement_iterator(
@@ -5537,8 +5406,7 @@ constexpr result_t<
 }
 
 template <typename OutputChar, typename Policy, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
          && is_char_type_c<OutputChar>
 constexpr result_t<
@@ -5567,12 +5435,12 @@ constexpr OutputChar
 }
 
 template <typename OutputChar, typename ArgType>
-    requires is_char_type_c<OutputChar>&& string_or_char_c<ArgType>
+requires is_char_type_c<OutputChar> && string_or_char_c<ArgType>
 constexpr void
-unchecked_ascii_append(
-    std::basic_string<OutputChar>& output_arg,
-    ArgType                        arg
-)
+    unchecked_ascii_append(
+        std::basic_string<OutputChar>& output_arg,
+        ArgType                        arg
+    )
 {
     using namespace UB_NS_INTERNAL;
     const auto view = as_string_view(arg);
@@ -6320,8 +6188,7 @@ constexpr std::optional<std::uint32_t>
 }
 
 template <bool Return_Reason, typename OutputChar, typename IteratorType>
-requires char_type_is_unicode_c<
-             std::iter_value_t<IteratorType>>
+requires char_type_is_unicode_c<std::iter_value_t<IteratorType>>
          && is_char_type_c<OutputChar>
 constexpr std::conditional_t<
     Return_Reason,
@@ -7050,9 +6917,8 @@ constexpr char32_t
     return character;
 }
 
-template <typename Arg_Type, typename String_Type>
+template <UB_NS_INTERNAL::position_style Position, typename String_Type>
 requires UB_NS_INTERNAL::is_complete_unicode_string_arg_type_c<String_Type>
-         && UB_NS_INTERNAL::is_arg_type_c<Arg_Type>
 constexpr std::u8string
     generic_begin_str(
         const std::size_t         character_index_arg,
@@ -7065,40 +6931,13 @@ constexpr std::u8string
     using namespace std;
     using namespace UB_NS_INTERNAL;
     u8string msg;
-    auto     is_wchar = [](const character_type_enum character_type_arg)
-    {
-        using enum character_type_enum;
-        switch (character_type_arg)
-        {
-        case utf16_wchar:
-        case utf32_wchar:
-            return true;
-        default:
-            return false;
-        }
-    };
     msg.append(u8"The ");
-    if constexpr (same_as<Arg_Type, string_arg>)
+    if constexpr (Position == position_style::string)
     {
         msg.append(integer_list(character_index_arg + 1, n_code_units_arg));
         msg.append(u8"(");
         msg.append(chars_as_hex_arg);
         msg.append(u8") in ");
-    }
-    else if constexpr (same_as<Arg_Type, forward_iterator_arg>)
-    {
-        if (n_code_units_arg == 1)
-        {
-            msg.append(u8"code unit ");
-        }
-        else
-        {
-            msg.append(small_number_as_string(n_code_units_arg));
-            msg.append(u8" code units ");
-        }
-        msg.append(u8"at the current iterator position (");
-        msg.append(chars_as_hex_arg);
-        msg.append(u8") of ");
     }
     else
     {
@@ -7111,6 +6950,15 @@ constexpr std::u8string
             msg.append(small_number_as_string(n_code_units_arg));
             msg.append(u8" code units ");
         }
+    }
+    if constexpr (Position == position_style::forward_iterator)
+    {
+        msg.append(u8"at the current iterator position (");
+        msg.append(chars_as_hex_arg);
+        msg.append(u8") of ");
+    }
+    else if constexpr (Position == position_style::backward_iterator)
+    {
         msg.append(u8"immediately preceding the current "
                    u8"iterator position (");
         msg.append(chars_as_hex_arg);
@@ -7127,35 +6975,19 @@ constexpr std::u8string
     if constexpr (not same_as<String_Type, monostate>)
     {
         using CharT = string_arg_char_type_t<String_Type>;
-        basic_string_view<CharT> sv;
-        size_t                   start_idx = character_index_arg;
-        if constexpr (requires { typename String_Type::first_type; })
-        {
-            if constexpr (same_as<Arg_Type, backward_iterator_arg>)
-            {
-                sv = basic_string_view<CharT>(
-                    string_type_arg.second, string_type_arg.first
-                );
-                start_idx = sv.size() - n_code_units_arg;
-            }
-            else
-            {
-                sv = basic_string_view<CharT>(
-                    string_type_arg.first, string_type_arg.second
-                );
-            }
-        }
-        else
-        {
-            sv = string_type_arg;
-        }
-        brackets_open = true;
+        const basic_string_view<CharT> sv{string_type_arg};
+        // Scanning backwards, the code units of interest are at the end.
+        const size_t start_idx = Position == position_style::backward_iterator
+                                     ? sv.size() - n_code_units_arg
+                                     : character_index_arg;
+        brackets_open          = true;
         msg.append(u8"(\"");
         make_focused_string_info(sv, start_idx, n_code_units_arg)
             .to_formatted_string_append(sv, msg);
         msg.append(u8"\"");
     }
-    if (is_wchar(character_type_arg))
+    if (character_type_arg == character_type_enum::utf16_wchar
+        || character_type_arg == character_type_enum::utf32_wchar)
     {
         msg.append(brackets_open ? u8", " : u8"(");
         brackets_open = true;
@@ -7166,7 +6998,7 @@ constexpr std::u8string
         msg.append(u8") ");
     }
     msg.append(u8"passed to the function");
-    if constexpr (same_as<Arg_Type, backward_iterator_arg>)
+    if constexpr (Position == position_style::backward_iterator)
     {
         msg.append(u8",");
     }
@@ -7288,6 +7120,21 @@ constexpr std::u8string_view
     return u8"The current iterator passed to the function was equal to the "
            u8"end iterator — signifying that there were no more code units "
            u8"to read, and the function was terminated.";
+}
+
+constexpr void
+    append_quoted_char(
+        std::u8string& msg_arg,
+        const char32_t char_arg
+    ) noexcept
+{
+    const auto special = special_char_as_string<char32_t>(char_arg);
+    if (not special.has_value() || special->size() <= 2)
+    {
+        msg_arg.append(u8" ('");
+        msg_arg.append(to_formatted_unicode_string<char8_t>(char_arg));
+        msg_arg.append(u8"')");
+    }
 }
 
 UNICODE_BRIDGE_INTERNAL_NS_END
