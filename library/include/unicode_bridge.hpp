@@ -5351,14 +5351,14 @@ constexpr std::size_t
                 }
                 if (idx + 1 >= size)
                 {
-                    // No high surrogate following low surrogate.
+                    // No low surrogate following high surrogate.
                     return idx;
                 }
                 const char16_t next_char
                     = static_cast<char16_t>(str_as_sv[idx + 1]);
                 if (not internal::is_low_surrogate(next_char))
                 {
-                    // Must be high surrogate following low surrogate.
+                    // Must be low surrogate following high surrogate.
                     return idx;
                 }
                 length = 2;
