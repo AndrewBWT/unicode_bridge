@@ -16,6 +16,7 @@
 #include <vector>
 // For std::memcpy
 #include <cstring>
+#include <span>
 
 /**
  * @file
@@ -366,7 +367,24 @@ concept is_wchar_and_16_bit_c = std::same_as<CharT, wchar_t> && wchar_is_16_bit;
  */
 template <typename CharT>
 concept is_wchar_and_32_bit_c = std::same_as<CharT, wchar_t> && wchar_is_32_bit;
-
+/*!
+ * @brief Concept that recognises the CharT argument as a UTF-16 code unit type:
+ * char16_t, or wchar_t where it is 16 bits.
+ *
+ * @tparam CharT The type parameter to check.
+ */
+template <typename CharT>
+concept utf16_char_c
+    = std::same_as<CharT, char16_t> || is_wchar_and_16_bit_c<CharT>;
+/*!
+ * @brief Concept that recognises the CharT argument as a UTF-32 code unit type:
+ * char32_t, or wchar_t where it is 32 bits.
+ *
+ * @tparam CharT The type parameter to check.
+ */
+template <typename CharT>
+concept utf32_char_c
+    = std::same_as<CharT, char32_t> || is_wchar_and_32_bit_c<CharT>;
 /*!
  * @brief Alias for an unsigned integer type the same size as some character
  * type.
@@ -491,7 +509,27 @@ using result_t = std::conditional_t<
     std::same_as<Policy, with_error>,
     std::expected<T, Error>,
     std::optional<T>>;
+/*!
+ * @brief Satisfied by a string-like type: one convertible to a
+ * `std::basic_string_view` of its own character type.
+ *
+ * @tparam ArgType The type to check.
+ */
+template <typename ArgType>
+concept string_like_c = is_char_type_c<char_type_of_t<ArgType>>
+                        && std::convertible_to<
+                            ArgType,
+                            std::basic_string_view<char_type_of_t<ArgType>>>;
 
+/*!
+ * @brief Satisfied by a string-like type whose character type is a Unicode
+ * character type.
+ *
+ * @tparam ArgType The type to check.
+ */
+template <typename ArgType>
+concept unicode_string_like_c
+    = string_like_c<ArgType> && char_type_is_unicode_c<char_type_of_t<ArgType>>;
 /*!
  * @brief Satisfied by a single Unicode character, or by a string-like type
  * whose character type is a Unicode character type.
@@ -500,11 +538,7 @@ using result_t = std::conditional_t<
  */
 template <typename ArgType>
 concept unicode_string_or_char_c
-    = char_type_is_unicode_c<ArgType>
-      || (char_type_is_unicode_c<char_type_of_t<ArgType>>
-          && std::convertible_to<
-              ArgType,
-              std::basic_string_view<char_type_of_t<ArgType>>>);
+    = char_type_is_unicode_c<ArgType> || unicode_string_like_c<ArgType>;
 
 /*!
  * @brief Satisfied by a single `char`, or by any type convertible to
@@ -524,12 +558,7 @@ concept ascii_string_or_char_c
  * @tparam ArgType The type to check.
  */
 template <typename ArgType>
-concept string_or_char_c
-    = is_char_type_c<ArgType>
-      || (is_char_type_c<char_type_of_t<ArgType>>
-          && std::convertible_to<
-              ArgType,
-              std::basic_string_view<char_type_of_t<ArgType>>>);
+concept string_or_char_c = is_char_type_c<ArgType> || string_like_c<ArgType>;
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 
@@ -1137,7 +1166,7 @@ public:
     //! Local enum representing the type of error.
     next_char32_error_code error_code;
     //! Local variable encoding certain types of error.
-    forward_scan_unicode_error detail;
+    forward_scan_unicode_error detail = {};
     /*!
      * @brief Constructor.
      * @param code_arg Value to set _code to.
@@ -1884,27 +1913,27 @@ constexpr append_result_t<Policy, unicode_conversion_error>
     ) noexcept;
 
 /** @} */ // end of group conversion
+
 /** @addtogroup validation
  *  @{
  */
-
 /*!
- * @brief Checks whether a string is valid Unicode.
+ * @brief Checks whether a string or a single character is valid Unicode.
  *
- * See @ref validation for what counts as valid.
+ * See @ref validation for what counts as valid. A single character is checked
+ * as a one-character string, so it is valid only if it is a complete code
+ * point on its own.
  *
- * @tparam ArgType The type of the string-like argument.
- * @param str_arg The string to check.
- * @return `true` if str_arg is valid Unicode, `false` otherwise.
+ * @tparam ArgType The type of the argument: a Unicode string-like type, or a
+ * single Unicode character.
+ * @param arg The string or character to check.
+ * @return `true` if arg is valid Unicode, `false` otherwise.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires unicode_string_or_char_c<ArgType>
 [[nodiscard]]
 constexpr bool
-    is_valid_unicode(ArgType str_arg) noexcept;
+    is_valid_unicode(ArgType arg) noexcept;
 /*!
  * @brief Finds how much of a string is valid Unicode.
  *
@@ -1917,61 +1946,27 @@ constexpr bool
  * the size of str_arg if the whole string is valid.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires unicode_string_like_c<ArgType>
 [[nodiscard]]
 constexpr std::size_t
     valid_unicode_prefix_length(ArgType str_arg) noexcept;
 /*!
- * @brief Checks whether a single character is valid Unicode on its own.
+ * @brief Checks whether every character in a string, or a single character, is
+ * ASCII.
  *
  * See @ref validation for what counts as valid.
  *
- * @tparam InputChar The Unicode character type of the input.
- * @param char_arg The character to check.
- * @return `true` if char_arg is a complete, valid code point on its own,
- * `false` otherwise.
- */
-template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
-[[nodiscard]]
-constexpr bool
-    is_valid_unicode(const InputChar char_arg) noexcept;
-/*!
- * @brief Checks whether every character in a string is ASCII.
- *
- * See @ref validation for what counts as valid.
- *
- * @tparam ArgType The type of the string-like argument. Its character type can
- * be any character type, including `char` and `wchar_t`.
- * @param str_arg The string to check.
- * @return `true` if every character in str_arg is ASCII, `false` otherwise.
+ * @tparam ArgType The type of the argument: a string-like type, or a single
+ * character. Its character type can be any character type, including `char`
+ * and `wchar_t`.
+ * @param arg The string or character to check.
+ * @return `true` if every character in arg is ASCII, `false` otherwise.
  */
 template <typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires string_or_char_c<ArgType>
 [[nodiscard]]
 constexpr bool
-    is_valid_ascii(ArgType str_arg) noexcept;
-/*!
- * @brief Checks whether a single character is ASCII.
- *
- * See @ref validation for what counts as valid.
- *
- * @tparam InputChar The character type of the input. Can be any character
- * type, including `char` and `wchar_t`.
- * @param char_arg The character to check.
- * @return `true` if char_arg is ASCII, `false` otherwise.
- */
-template <typename InputChar>
-requires is_char_type_c<InputChar>
-[[nodiscard]]
-constexpr bool
-    is_valid_ascii(const InputChar char_arg) noexcept;
+    is_valid_ascii(ArgType arg) noexcept;
 
 /** @} */ // end of group validation
 
@@ -1993,10 +1988,7 @@ constexpr bool
  * @return The number of code points in str_arg.
  */
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires unicode_string_like_c<ArgType>
 [[nodiscard]]
 constexpr std::size_t
     count_chars(ArgType str_arg) noexcept;
@@ -2278,10 +2270,7 @@ constexpr void
  * @param str_arg The string to append.
  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires is_char_type_c<OutputChar> && string_like_c<ArgType>
 constexpr void
     unchecked_ascii_append(
         std::basic_string<OutputChar>& output_arg,
@@ -2303,10 +2292,7 @@ constexpr void
  * @return A new string with each code unit of str_arg cast to OutputChar.
  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires is_char_type_c<OutputChar> && string_like_c<ArgType>
 [[nodiscard]]
 constexpr std::basic_string<OutputChar>
     unchecked_ascii_cast(ArgType str_arg);
@@ -2557,14 +2543,11 @@ const char*
  * @return A view of str_arg's characters as To.
  */
 template <typename StringLike>
-requires (std::same_as<char_type_of_t<StringLike>, char>
-          || std::same_as<char_type_of_t<StringLike>, char8_t>)
-         && std::convertible_to<
-             StringLike,
-             std::basic_string_view<char_type_of_t<StringLike>>>
+requires string_like_c<StringLike>
+         && (std::same_as<char_type_of_t<StringLike>, char>
+             || std::same_as<char_type_of_t<StringLike>, char8_t>)
 [[nodiscard]]
-std::string_view
-    cast_string_view(const StringLike& str_arg) noexcept;
+std::string_view cast_string_view(const StringLike& str_arg) noexcept;
 
 /** @} */ // end of group utilities
 
@@ -2826,6 +2809,32 @@ requires char_type_is_unicode_c<T> && (sizeof(T) >= 4)
 inline constexpr T char32_limit = 0x10'FFFF;
 UNICODE_BRIDGE_CONSTANTS_NS_END
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
+
+/*!
+ * @brief Checks whether a single code unit is ASCII.
+ *
+ * @tparam CharT The character type.
+ * @param char_arg The code unit to check.
+ * @return `true` if char_arg is between 0x00 and 0x7F.
+ */
+template <typename CharT>
+requires is_char_type_c<CharT>
+constexpr bool
+    is_ascii_char(
+        const CharT char_arg
+    ) noexcept
+{
+    using namespace UB_NS_CONST;
+    if constexpr (std::signed_integral<CharT>)
+    {
+        return char_arg >= 0 && char_arg <= ascii_limit<CharT>;
+    }
+    else
+    {
+        return char_arg <= ascii_limit<CharT>;
+    }
+}
+
 template <typename T>
 requires std::unsigned_integral<T>
 constexpr std::u8string
@@ -2932,7 +2941,7 @@ constexpr std::u8string
 template <typename T>
 using forward_scan_result_t = std::expected<T, forward_scan_unicode_error>;
 template <typename T>
-requires is_wchar_and_32_bit_c<T> || std::same_as<T, char32_t>
+requires utf32_char_c<T>
 constexpr bool
     is_invalid_char32(const T char_arg) noexcept;
 template <typename CharU>
@@ -2963,7 +2972,7 @@ constexpr std::size_t
         const char8_t leading_byte_arg
     ) noexcept
 {
-    if (is_valid_ascii(leading_byte_arg))
+    if (is_ascii_char(leading_byte_arg))
     {
         return 1;
     }
@@ -3064,11 +3073,7 @@ constexpr std::conditional_t<
         const T iterator_begin_arg
     ) noexcept;
 template <bool Return_Reason, typename OutputChar, typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-         && is_char_type_c<OutputChar>
+requires string_like_c<ArgType>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::basic_string<OutputChar>, from_formatted_string_error>,
@@ -3319,26 +3324,17 @@ constexpr std::array<std::pair<char8_t, char8_t>, 11>
     };
 }
 
-constexpr std::vector<std::pair<char8_t, size_t>>
+inline constexpr std::array<std::pair<char8_t, std::size_t>, 3>
+    all_hex_escape_sequences{
+        {{u8'x', 2}, {u8'u', 4}, {u8'U', 8}}
+};
+
+constexpr std::span<const std::pair<char8_t, std::size_t>>
     get_hex_escape_sequences(
         const bool ascii_output_arg
-    )
+    ) noexcept
 {
-    using namespace std;
-    if (ascii_output_arg)
-    {
-        return vector<pair<char8_t, size_t>>{
-            {'x', 2}
-        };
-    }
-    else
-    {
-        return vector<pair<char8_t, size_t>>{
-            {'x', 2},
-            {'u', 4},
-            {'U', 8}
-        };
-    }
+    return std::span(all_hex_escape_sequences).first(ascii_output_arg ? 1 : 3);
 }
 
 /*!
@@ -4905,10 +4901,7 @@ constexpr basic_unicode_error
 }
 
 template <bool Return_Reason, typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires unicode_string_like_c<ArgType>
 constexpr std::optional<
     std::conditional_t<Return_Reason, unicode_to_ascii_error, std::monostate>>
     convert_unicode_to_ascii_append_impl(
@@ -4928,7 +4921,7 @@ constexpr std::optional<
         const auto character{*string_iterator};
         // Do this as quicker than finding error. Error handling runs
         // through slower next_char32_t_and_increment_iterator.
-        if (is_valid_ascii(character))
+        if (is_ascii_char(character))
         {
             str_inserter = static_cast<char>(character);
             ++string_iterator;
@@ -5031,7 +5024,7 @@ constexpr std::optional<ascii_to_unicode_error>
     for (size_t idx{0}; string_iterator != string_iterator_end; ++idx)
     {
         const char character{*string_iterator};
-        if (not is_valid_ascii(character))
+        if (not is_ascii_char(character))
         {
             return make_optional(
                 ascii_to_unicode_error{.character = character, .index = idx}
@@ -5094,11 +5087,7 @@ constexpr append_result_t<Policy, ascii_to_unicode_error>
 
 UNICODE_BRIDGE_INTERNAL_NS_BEGIN
 template <bool Return_Reason, typename OutputChar, typename ArgType>
-requires char_type_is_unicode_c<OutputChar>
-         && char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires char_type_is_unicode_c<OutputChar> && unicode_string_like_c<ArgType>
 constexpr std::optional<
     std::conditional_t<Return_Reason, unicode_conversion_error, std::monostate>>
     unicode_conversion_append_impl(
@@ -5190,26 +5179,19 @@ constexpr append_result_t<Policy, unicode_conversion_error>
 }
 
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires unicode_string_or_char_c<ArgType>
 constexpr bool
     is_valid_unicode(
-        ArgType str_arg
+        ArgType arg
     ) noexcept
 {
-    using namespace std;
-    using InputChar = char_type_of_t<ArgType>;
-    auto str_as_sv  = basic_string_view<InputChar>(str_arg);
-    return valid_unicode_prefix_length(str_arg) == str_as_sv.size();
+    using namespace UB_NS_INTERNAL;
+    const auto sv = as_string_view(arg);
+    return valid_unicode_prefix_length(sv) == sv.size();
 }
 
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires unicode_string_like_c<ArgType>
 constexpr std::size_t
     valid_unicode_prefix_length(
         ArgType str_arg
@@ -5353,8 +5335,7 @@ constexpr std::size_t
         }
         return size;
     }
-    else if constexpr (same_as<InputChar, char16_t>
-                       || internal::is_wchar_and_16_bit_c<InputChar>)
+    else if constexpr (internal::utf16_char_c<InputChar>)
     {
         while (idx < size)
         {
@@ -5386,8 +5367,7 @@ constexpr std::size_t
         }
         return size;
     }
-    else if constexpr (same_as<InputChar, char32_t>
-                       || internal::is_wchar_and_32_bit_c<InputChar>)
+    else if constexpr (internal::utf32_char_c<InputChar>)
     {
         while (idx < size)
         {
@@ -5410,10 +5390,7 @@ constexpr std::size_t
 }
 
 template <typename ArgType>
-requires char_type_is_unicode_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires unicode_string_like_c<ArgType>
 constexpr std::size_t
     count_chars(
         ArgType str_arg
@@ -5432,8 +5409,7 @@ constexpr std::size_t
         }
         return count;
     }
-    else if constexpr (same_as<InputChar, char16_t>
-                       || internal::is_wchar_and_16_bit_c<InputChar>)
+    else if constexpr (utf16_char_c<InputChar>)
     {
         size_t count = 0;
         for (const auto& char_var : str_as_sv)
@@ -5443,8 +5419,7 @@ constexpr std::size_t
         }
         return count;
     }
-    else if constexpr (same_as<InputChar, char32_t>
-                       || internal::is_wchar_and_32_bit_c<InputChar>)
+    else if constexpr (utf32_char_c<InputChar>)
     {
         return str_as_sv.size();
     }
@@ -5457,77 +5432,21 @@ constexpr std::size_t
     }
 }
 
-template <typename InputChar>
-requires char_type_is_unicode_c<InputChar>
-constexpr bool
-    is_valid_unicode(
-        const InputChar char_arg
-    ) noexcept
-{
-    using namespace std;
-    using namespace UB_NS_INTERNAL;
-    if constexpr (same_as<InputChar, char8_t>)
-    {
-        return is_valid_ascii(char_arg);
-    }
-    else if constexpr (same_as<InputChar, char16_t>
-                       || is_wchar_and_16_bit_c<InputChar>)
-    {
-        return not (is_surrogate(char_arg));
-    }
-    else if constexpr (same_as<InputChar, char32_t>
-                       || is_wchar_and_32_bit_c<InputChar>)
-    {
-        return not is_invalid_char32(char_arg);
-    }
-    else
-    {
-        UNICODE_BRIDGE_STATIC_ASSERT(
-            InputChar, "is_valid_unicode invalid for this character type"
-        );
-    }
-}
-
 template <typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires string_or_char_c<ArgType>
 constexpr bool
     is_valid_ascii(
-        ArgType str_arg
-    ) noexcept
-{
-    using namespace std;
-    using InputChar = char_type_of_t<ArgType>;
-    const auto sv   = basic_string_view<InputChar>(str_arg);
-    for (const auto& character : sv)
-    {
-        if (not is_valid_ascii(character))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-template <typename InputChar>
-requires is_char_type_c<InputChar>
-constexpr bool
-    is_valid_ascii(
-        const InputChar char_arg
+        ArgType arg
     ) noexcept
 {
     using namespace UB_NS_INTERNAL;
-    using namespace UB_NS_CONST;
-    if constexpr (std::signed_integral<InputChar>)
-    {
-        return char_arg >= 0 && char_arg <= ascii_limit<InputChar>;
-    }
-    else
-    {
-        return char_arg <= ascii_limit<InputChar>;
-    }
+    return std::ranges::all_of(
+        as_string_view(arg),
+        [](const auto char_arg)
+        {
+            return is_ascii_char(char_arg);
+        }
+    );
 }
 
 template <typename Policy, typename IteratorType>
@@ -5680,10 +5599,7 @@ constexpr void
 }
 
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires is_char_type_c<OutputChar> && string_like_c<ArgType>
 constexpr void
     unchecked_ascii_append(
         std::basic_string<OutputChar>& output_arg,
@@ -5701,10 +5617,7 @@ constexpr void
 }
 
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
+requires is_char_type_c<OutputChar> && string_like_c<ArgType>
 constexpr std::basic_string<OutputChar>
     unchecked_ascii_cast(
         ArgType str_arg
@@ -5783,13 +5696,11 @@ constexpr bool
     {
         return is_ascii_whitespace(char_arg);
     }
-    else if constexpr (std::same_as<CharT, char32_t>
-                       || is_wchar_and_32_bit_c<CharT>)
+    else if constexpr (utf32_char_c<CharT>)
     {
         return is_whitespace_char32(static_cast<char32_t>(char_arg));
     }
-    else if constexpr (std::same_as<CharT, char16_t>
-                       || is_wchar_and_16_bit_c<CharT>)
+    else if constexpr (utf16_char_c<CharT>)
     {
         return is_surrogate(char_arg)
                    ? false
@@ -5954,11 +5865,8 @@ inline const char*
 }
 
 template <typename StringLike>
-requires (std::same_as<char_type_of_t<StringLike>, char>
-          || std::same_as<char_type_of_t<StringLike>, char8_t>)
-         && std::convertible_to<
-             StringLike,
-             std::basic_string_view<char_type_of_t<StringLike>>>
+requires string_like_c<StringLike> && (std::same_as<char_type_of_t<StringLike>, char>
+|| std::same_as<char_type_of_t<StringLike>, char8_t>)
 inline std::string_view
     cast_string_view(
         const StringLike& str_arg
@@ -6043,7 +5951,7 @@ constexpr std::u8string
 }
 
 template <typename T>
-requires is_wchar_and_32_bit_c<T> || std::same_as<T, char32_t>
+requires utf32_char_c<T>
 constexpr bool
     is_invalid_char32(
         const T char_arg
@@ -6213,7 +6121,7 @@ constexpr std::conditional_t<
         );
     }
     auto local_iterator = std::prev(iterator_arg);
-    if constexpr (same_as<CharT, char32_t> || is_wchar_and_32_bit_c<CharT>)
+    if constexpr (utf32_char_c<CharT>)
     {
         return convert_error<Return_Reason>(
             process_utf32<Return_Reason>(local_iterator),
@@ -6227,7 +6135,7 @@ constexpr std::conditional_t<
             }
         );
     }
-    else if constexpr (same_as<CharT, char16_t> || is_wchar_and_16_bit_c<CharT>)
+    else if constexpr (utf16_char_c<CharT>)
     {
         const T        prev = std::prev(iterator_arg);
         const char16_t last{static_cast<char16_t>(*prev)};
@@ -6409,11 +6317,7 @@ constexpr std::conditional_t<
 }
 
 template <bool Return_Reason, typename OutputChar, typename ArgType>
-requires is_char_type_c<char_type_of_t<ArgType>>
-         && std::convertible_to<
-             ArgType,
-             std::basic_string_view<char_type_of_t<ArgType>>>
-         && is_char_type_c<OutputChar>
+requires string_like_c<ArgType>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::basic_string<OutputChar>, from_formatted_string_error>,
@@ -6782,7 +6686,7 @@ constexpr std::conditional_t<
     {
         auto       local_iterator{iterator_arg};
         const auto byte_1{*local_iterator};
-        if (not (is_valid_ascii(byte_1)))
+        if (not (is_ascii_char(byte_1)))
         {
             size_t code_point_size = utf8_sequence_length(byte_1);
             if (code_point_size == 0)
@@ -6864,7 +6768,7 @@ constexpr std::conditional_t<
             return make_pair(static_cast<char32_t>(byte_1), 1);
         }
     }
-    else if constexpr (same_as<CharT, char16_t> || is_wchar_and_16_bit_c<CharT>)
+    else if constexpr (utf16_char_c<CharT>)
     {
         auto           local_iterator{iterator_arg};
         const char16_t first_element{static_cast<char16_t>(*local_iterator)};
@@ -6928,7 +6832,7 @@ constexpr std::conditional_t<
             return make_pair(static_cast<char32_t>(first_element), 1);
         }
     }
-    else if constexpr (same_as<CharT, char32_t> || is_wchar_and_32_bit_c<CharT>)
+    else if constexpr (utf32_char_c<CharT>)
     {
         auto result = process_utf32<Return_Reason>(iterator_arg);
         return convert_error<Return_Reason>(
