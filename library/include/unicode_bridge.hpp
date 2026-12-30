@@ -1206,7 +1206,7 @@ public:
      */
     template <typename IteratorType>
     requires char_type_is_unicode_c<
-        typename std::iterator_traits<IteratorType>::value_type>
+        std::iter_value_t<IteratorType>>
     [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_begin_arg, IteratorType itt_end_arg) const;
@@ -1330,7 +1330,7 @@ public:
      */
     template <typename IteratorType>
     requires char_type_is_unicode_c<
-        typename std::iterator_traits<IteratorType>::value_type>
+        std::iter_value_t<IteratorType>>
     [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_end_arg, IteratorType itt_begin_arg) const;
@@ -1448,7 +1448,7 @@ public:
      */
     template <typename IteratorType>
     requires char_type_is_unicode_c<
-        typename std::iterator_traits<IteratorType>::value_type>
+        std::iter_value_t<IteratorType>>
     [[nodiscard]]
     constexpr std::u8string
         message(IteratorType itt_begin_arg, IteratorType itt_end_arg) const;
@@ -2014,7 +2014,7 @@ constexpr std::size_t
  */
 template <typename Policy = with_error, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
@@ -2035,7 +2035,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
  */
 template <typename Policy = with_error, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, char32_t, next_char32_error>
@@ -2064,7 +2064,7 @@ constexpr result_t<Policy, char32_t, next_char32_error>
  */
 template <typename Policy = with_error, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
@@ -2087,7 +2087,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
  */
 template <typename Policy = with_error, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 [[nodiscard]]
 constexpr result_t<Policy, char32_t, prev_char32_error>
@@ -2196,7 +2196,7 @@ template <
     typename Policy = with_error,
     typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
          && is_char_type_c<OutputChar>
 [[nodiscard]]
@@ -2234,48 +2234,27 @@ requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
 constexpr OutputChar
     unchecked_ascii_cast(const InputChar char_arg) noexcept;
 /*!
- * @brief Appends an ASCII character to a string of another character type,
- * without checking it.
+ * @brief Appends an ASCII string or character to a string of another character
+ * type, without checking it.
  *
  * See @ref utilities for when to use the unchecked casts.
  *
- * @pre char_arg is ASCII. If not, the value appended is just `static_cast` of
- * its value.
- *
- * @tparam OutputChar The character type of str_arg.
- * @tparam InputChar The character type of the input.
- * @param str_arg The string to append to.
- * @param char_arg The character to append.
- */
-template <typename OutputChar, typename InputChar>
-requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
-constexpr void
-    unchecked_ascii_append(
-        std::basic_string<OutputChar>& str_arg,
-        const InputChar                char_arg
-    );
-/*!
- * @brief Appends an ASCII string to a string of another character type,
- * without checking it.
- *
- * See @ref utilities for when to use the unchecked casts.
- *
- * @pre str_arg is ASCII. If not, each code unit is just `static_cast` to
+ * @pre arg is ASCII. If not, each code unit is just `static_cast` to
  * OutputChar.
  *
  * @tparam OutputChar The character type of output_arg.
- * @tparam ArgType The type of the string-like argument. Its character type can
- * be any character type.
+ * @tparam ArgType The type of the argument: a string-like type, or a single
+ * character. Its character type can be any character type.
  * @param output_arg The string to append to.
- * @param str_arg The string to append.
+ * @param arg The string or character to append.
  */
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && string_like_c<ArgType>
+    requires is_char_type_c<OutputChar>&& string_or_char_c<ArgType>
 constexpr void
-    unchecked_ascii_append(
-        std::basic_string<OutputChar>& output_arg,
-        ArgType                        str_arg
-    );
+unchecked_ascii_append(
+    std::basic_string<OutputChar>& output_arg,
+    ArgType                        arg
+);
 /*!
  * @brief Casts an ASCII string to a string of another character type, without
  * checking it.
@@ -2957,7 +2936,7 @@ constexpr Out
     encode_char32(const char32_t char_arg, Out out_arg) noexcept;
 
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, next_char32_error>,
@@ -3043,7 +3022,7 @@ constexpr std::conditional_t<
     )
 {
     using namespace std;
-    using CharT = iterator_traits<T>::value_type;
+    using CharT = iter_value_t<T>;
     const CharT character{*current_iterator_arg};
     if (is_invalid_char32(character))
     {
@@ -3063,7 +3042,7 @@ constexpr std::conditional_t<
 }
 
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, prev_char32_error>,
@@ -3081,7 +3060,7 @@ constexpr std::conditional_t<
     from_formatted_unicode_string_internal(ArgType str_arg) noexcept;
 template <bool Return_Reason, typename OutputChar, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && is_char_type_c<OutputChar>
 constexpr std::conditional_t<
     Return_Reason,
@@ -3095,7 +3074,7 @@ constexpr std::conditional_t<
         const IteratorType itt_end_arg
     ) noexcept;
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     forward_scan_result_t<std::pair<char32_t, std::size_t>>,
@@ -3103,7 +3082,7 @@ constexpr std::conditional_t<
     forward_scan_for_next_char32(const T iterator_arg, const T itt_end_arg)
         noexcept;
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, next_char32_error>,
@@ -3111,7 +3090,7 @@ constexpr std::conditional_t<
     next_char32_and_increment_iterator(T& iterator_arg, const T itt_end_arg)
         noexcept;
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, prev_char32_error>,
@@ -4192,7 +4171,7 @@ constexpr std::u8string
 
 template <typename IteratorType>
 requires char_type_is_unicode_c<
-    typename std::iterator_traits<IteratorType>::value_type>
+    std::iter_value_t<IteratorType>>
 constexpr std::u8string
     from_formatted_string_error::message(
         IteratorType itt_begin_arg,
@@ -4535,7 +4514,7 @@ constexpr std::u8string
 
 template <typename IteratorType>
 requires char_type_is_unicode_c<
-    typename std::iterator_traits<IteratorType>::value_type>
+    std::iter_value_t<IteratorType>>
 constexpr std::u8string
     next_char32_error::message(
         IteratorType itt_begin_arg,
@@ -4837,7 +4816,7 @@ constexpr std::u8string
 
 template <typename IteratorType>
 requires char_type_is_unicode_c<
-    typename std::iterator_traits<IteratorType>::value_type>
+    std::iter_value_t<IteratorType>>
 constexpr std::u8string
     prev_char32_error::message(
         IteratorType itt_end_arg,
@@ -5451,7 +5430,7 @@ constexpr bool
 
 template <typename Policy, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
     next_char32(
@@ -5468,7 +5447,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, next_char32_error>
 
 template <typename Policy, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, char32_t, next_char32_error>
     next_char32_and_increment_iterator(
@@ -5484,7 +5463,7 @@ constexpr result_t<Policy, char32_t, next_char32_error>
 
 template <typename Policy, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
     prev_char32(
@@ -5501,7 +5480,7 @@ constexpr result_t<Policy, std::pair<char32_t, std::size_t>, prev_char32_error>
 
 template <typename Policy, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::bidirectional_iterator<IteratorType> && result_policy_c<Policy>
 constexpr result_t<Policy, char32_t, prev_char32_error>
     prev_char32_and_decrement_iterator(
@@ -5559,7 +5538,7 @@ constexpr result_t<
 
 template <typename OutputChar, typename Policy, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && std::forward_iterator<IteratorType> && result_policy_c<Policy>
          && is_char_type_c<OutputChar>
 constexpr result_t<
@@ -5587,32 +5566,23 @@ constexpr OutputChar
     return static_cast<OutputChar>(char_arg);
 }
 
-template <typename OutputChar, typename InputChar>
-requires is_char_type_c<OutputChar> && is_char_type_c<InputChar>
-constexpr void
-    unchecked_ascii_append(
-        std::basic_string<OutputChar>& str_arg,
-        const InputChar                char_arg
-    )
-{
-    str_arg.push_back(unchecked_ascii_cast<OutputChar>(char_arg));
-}
-
 template <typename OutputChar, typename ArgType>
-requires is_char_type_c<OutputChar> && string_like_c<ArgType>
+    requires is_char_type_c<OutputChar>&& string_or_char_c<ArgType>
 constexpr void
-    unchecked_ascii_append(
-        std::basic_string<OutputChar>& output_arg,
-        ArgType                        str_arg
-    )
+unchecked_ascii_append(
+    std::basic_string<OutputChar>& output_arg,
+    ArgType                        arg
+)
 {
-    using namespace std;
-    using InputChar = char_type_of_t<ArgType>;
-    const basic_string_view<InputChar> str_view{str_arg};
-    output_arg.reserve(output_arg.size() + str_view.size());
-    for (const InputChar char_var : str_view)
+    using namespace UB_NS_INTERNAL;
+    const auto view = as_string_view(arg);
+    if constexpr (not is_char_type_c<ArgType>)
     {
-        unchecked_ascii_append(output_arg, char_var);
+        output_arg.reserve(output_arg.size() + view.size());
+    }
+    for (const auto char_var : view)
+    {
+        output_arg.push_back(unchecked_ascii_cast<OutputChar>(char_var));
     }
 }
 
@@ -6023,7 +5993,7 @@ constexpr Out
 }
 
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, next_char32_error>,
@@ -6060,7 +6030,7 @@ constexpr std::conditional_t<
 }
 
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<std::pair<char32_t, std::size_t>, prev_char32_error>,
@@ -6072,7 +6042,7 @@ constexpr std::conditional_t<
 {
     using namespace std;
     using namespace UB_NS_INTERNAL;
-    using CharT = std::iterator_traits<T>::value_type;
+    using CharT = std::iter_value_t<T>;
     if (iterator_arg == iterator_begin_arg)
     {
         return fail<Return_Reason>(
@@ -6351,7 +6321,7 @@ constexpr std::optional<std::uint32_t>
 
 template <bool Return_Reason, typename OutputChar, typename IteratorType>
 requires char_type_is_unicode_c<
-             typename std::iterator_traits<IteratorType>::value_type>
+             std::iter_value_t<IteratorType>>
          && is_char_type_c<OutputChar>
 constexpr std::conditional_t<
     Return_Reason,
@@ -6368,7 +6338,7 @@ constexpr std::conditional_t<
     using namespace std;
     using namespace UB_NS_INTERNAL;
     using namespace UB_NS_CONST;
-    using InputChar = typename iterator_traits<IteratorType>::value_type;
+    using InputChar = iter_value_t<IteratorType>;
     using enum from_formatted_string_error::error_code_enum;
     auto make_error
         = [&](const from_formatted_string_error::error_code_enum code_arg,
@@ -6635,7 +6605,7 @@ constexpr std::conditional_t<
 }
 
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     forward_scan_result_t<std::pair<char32_t, std::size_t>>,
@@ -6646,7 +6616,7 @@ constexpr std::conditional_t<
     ) noexcept
 {
     using namespace std;
-    using CharT = std::iterator_traits<T>::value_type;
+    using CharT = std::iter_value_t<T>;
     if constexpr (same_as<CharT, char8_t>)
     {
         auto       local_iterator{iterator_arg};
@@ -6821,7 +6791,7 @@ constexpr std::conditional_t<
 }
 
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, next_char32_error>,
@@ -6847,7 +6817,7 @@ constexpr std::conditional_t<
 }
 
 template <bool Return_Reason, typename T>
-requires char_type_is_unicode_c<typename std::iterator_traits<T>::value_type>
+requires char_type_is_unicode_c<std::iter_value_t<T>>
 constexpr std::conditional_t<
     Return_Reason,
     std::expected<char32_t, prev_char32_error>,
