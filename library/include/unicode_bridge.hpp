@@ -5636,81 +5636,46 @@ constexpr bool
     ) noexcept
 {
     using namespace UB_NS_INTERNAL;
-    using namespace UB_NS_CONST;
-    auto is_ascii_whitespace
-        = [](const char char_arg) constexpr noexcept -> bool
+    if constexpr (sizeof(CharT) == 1)
     {
-        switch (char_arg)
+        // A char or char8_t above 0x7F is never whitespace on its own.
+        if (not is_ascii_char(char_arg))
         {
-        case ' ':
-        case '\t':
-        case '\n':
-        case '\r':
-        case '\v':
-        case '\f':
-            return true;
-        default:
             return false;
         }
-    };
-
-    auto is_whitespace_char32
-        = [](const char32_t char_arg) constexpr noexcept -> bool
-    {
-        switch (char_arg)
-        {
-        case U' ':
-        case U'\t':
-        case U'\n':
-        case U'\r':
-        case U'\v':
-        case U'\f':
-        case U'\u00A0':
-        case U'\u1680':
-        case U'\u180E':
-        case U'\u2000':
-        case U'\u2001':
-        case U'\u2002':
-        case U'\u2003':
-        case U'\u2004':
-        case U'\u2005':
-        case U'\u2006':
-        case U'\u2007':
-        case U'\u2008':
-        case U'\u2009':
-        case U'\u200A':
-        case U'\u200B':
-        case U'\u2028':
-        case U'\u2029':
-        case U'\u202F':
-        case U'\u205F':
-        case U'\u3000':
-        case U'\uFEFF':
-            return true;
-        default:
-            return false;
-        }
-    };
-
-    if constexpr (std::same_as<CharT, char>)
-    {
-        return is_ascii_whitespace(char_arg);
     }
-    else if constexpr (utf32_char_c<CharT>)
+    switch (static_cast<char32_t>(char_arg))
     {
-        return is_whitespace_char32(static_cast<char32_t>(char_arg));
-    }
-    else if constexpr (utf16_char_c<CharT>)
-    {
-        return is_surrogate(char_arg)
-                   ? false
-                   : is_whitespace_char32(static_cast<char32_t>(char_arg));
-    }
-    else if constexpr (std::same_as<CharT, char8_t>)
-    {
-        return (char_arg > ascii_limit<CharT>)
-                   ? false
-                   : is_ascii_whitespace(static_cast<char>(char_arg));
+    case U' ':
+    case U'\t':
+    case U'\n':
+    case U'\r':
+    case U'\v':
+    case U'\f':
+    case U'\u00A0':
+    case U'\u1680':
+    case U'\u180E':
+    case U'\u2000':
+    case U'\u2001':
+    case U'\u2002':
+    case U'\u2003':
+    case U'\u2004':
+    case U'\u2005':
+    case U'\u2006':
+    case U'\u2007':
+    case U'\u2008':
+    case U'\u2009':
+    case U'\u200A':
+    case U'\u200B':
+    case U'\u2028':
+    case U'\u2029':
+    case U'\u202F':
+    case U'\u205F':
+    case U'\u3000':
+    case U'\uFEFF':
+        return true;
+    default:
+        return false;
     }
 }
 
