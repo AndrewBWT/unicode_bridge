@@ -1546,32 +1546,6 @@ constexpr std::size_t
     return result_arg.code_units_written;
 }
 
-/*!
- * @brief Converts a `std::expected` to a `std::optional`, discarding the error.
- *
- * Use it when the reason for a failure is not needed. For example,
- * `to_optional(unicode_conversion<char16_t>(str))`.
- *
- * @tparam T The value type.
- * @tparam E The error type.
- * @param expected_arg The result to convert.
- * @return The value held by expected_arg, or `std::nullopt` if it holds an
- * error.
- */
-template <typename T, typename E>
-[[nodiscard]]
-constexpr std::optional<T>
-    to_optional(
-        std::expected<T, E> expected_arg
-    ) noexcept
-{
-    if (expected_arg.has_value())
-    {
-        return std::optional<T>(std::move(expected_arg.value()));
-    }
-    return std::nullopt;
-}
-
 // Forward declarations.
 template <typename CharT>
 requires char_type_is_unicode_c<CharT>
@@ -2808,23 +2782,12 @@ constexpr std::u8string
         remaining          = static_cast<Underlying>(remaining >> 4);
     }
     while (remaining != 0);
-    size_t min_digits{0};
-    if constexpr (Hex_Mode == hex_padding::full_width)
-    {
-        min_digits = sizeof(T) * 2;
-    }
-    else if constexpr (Hex_Mode == hex_padding::exactly_two)
-    {
-        min_digits = 2;
-    }
-    else if constexpr (Hex_Mode == hex_padding::min_four)
-    {
-        min_digits = 4;
-    }
-    else if constexpr (Hex_Mode == hex_padding::value_based)
-    {
-        min_digits = value_width;
-    }
+    const size_t min_digits{
+        Hex_Mode == hex_padding::full_width    ? sizeof(T) * 2
+        : Hex_Mode == hex_padding::exactly_two ? size_t{2}
+        : Hex_Mode == hex_padding::min_four    ? size_t{4}
+                                               : value_width
+    };
     if (min_digits > n_digits)
     {
         result_value.append(min_digits - n_digits, u8'0');
@@ -3640,11 +3603,10 @@ constexpr std::pair<std::u8string, std::size_t>
     ) noexcept
 {
     using namespace std;
-    using namespace UB_NS_INTERNAL;
     auto encode = [&]<typename CharT>()
     {
         basic_string<CharT> units;
-        for (auto& char_var : str_arg)
+        for (const char32_t char_var : str_arg)
         {
             add_char_to_unicode_string(char_var, units);
         }
@@ -4279,17 +4241,14 @@ constexpr std::u8string
     using namespace std;
     using namespace UB_NS_INTERNAL;
     using enum next_char32_error_code;
-    u8string msg;
     switch (error_code)
     {
     case unicode_error:
-        msg.append(detail.message<Position>(0, str_arg));
-        break;
+        return detail.message<Position>(0, str_arg);
     case iterator_end:
-        msg.append(end_iterator_msg());
-        break;
+        return u8string(end_iterator_msg());
     }
-    return msg;
+    return u8"";
 }
 
 template <typename IteratorType>
@@ -4635,51 +4594,49 @@ constexpr std::optional<
     using namespace std;
     using namespace UB_NS_INTERNAL;
     using CharT = char_type_of_t<ArgType>;
-    basic_string_view<CharT> sv(str_arg);
-    auto                     string_iterator     = sv.begin();
-    auto                     string_iterator_end = sv.end();
-    auto                     str_inserter(back_inserter(str_to_append_to_arg));
-    for (size_t idx{0}; string_iterator != string_iterator_end; ++idx)
+    const basic_string_view<CharT> sv(str_arg);
+    for (size_t idx{0}; idx < sv.size(); ++idx)
     {
-        const auto character{*string_iterator};
+        const CharT character{sv[idx]};
         // Do this as quicker than finding error. Error handling runs
         // through slower next_char32_t_and_increment_iterator.
         if (is_ascii_char(character))
         {
-            str_inserter = static_cast<char>(character);
-            ++string_iterator;
+            str_to_append_to_arg.push_back(static_cast<char>(character));
+            continue;
         }
-        else if constexpr (not Return_Reason)
+        if constexpr (not Return_Reason)
         {
-            return std::optional<std::monostate>(std::in_place);
+            return monostate{};
         }
         else
         {
+            using enum unicode_to_ascii_error::unicode_to_ascii_error_code;
             // Gets the char32_t. There is some redundancy in using this
             // function (there are checks for ascii in next_char32_t)
             // however as this is not the "hot path" we don't think it
             // really matters.
-            const auto character_res{forward_scan_for_next_char32<true>(
-                string_iterator, string_iterator_end
-            )};
-            if (character_res.has_value())
+            // Only need the iterator when it fails. Which should be rare!
+            const auto char_itt{sv.begin() + static_cast<ptrdiff_t>(idx)};
+            const auto character_res{
+                forward_scan_for_next_char32<true>(char_itt, sv.end())
+            };
+            if (not character_res.has_value())
             {
-                const auto& [char32, n_units]{character_res.value()};
-                return make_optional(unicode_to_ascii_error{
-                    .error_code = unicode_to_ascii_error::
-                        unicode_to_ascii_error_code::non_ascii_character_found,
+                return unicode_to_ascii_error{
+                    .error_code = invalid_unicode_character,
                     .detail
-                    = unicode_conversion_error{.detail = forward_scan_unicode_error{.detail = decoded_char_as_basic_unicode_error<CharT>(string_iterator, char32, n_units)}, .character_index = idx}
-                });
+                    = unicode_conversion_error{.detail = character_res.error(), .character_index = idx}
+                };
             }
             else
             {
-                return make_optional(unicode_to_ascii_error{
-                    .error_code = unicode_to_ascii_error::
-                        unicode_to_ascii_error_code::invalid_unicode_character,
+                const auto& [char32, n_units]{character_res.value()};
+                return unicode_to_ascii_error{
+                    .error_code = non_ascii_character_found,
                     .detail
-                    = unicode_conversion_error{.detail = (character_res.error()), .character_index = idx}
-                });
+                    = unicode_conversion_error{.detail = forward_scan_unicode_error{.detail = decoded_char_as_basic_unicode_error<CharT>(char_itt, char32, n_units)}, .character_index = idx}
+                };
             }
         }
     }
@@ -4811,35 +4768,33 @@ constexpr std::optional<
     using namespace std;
     using namespace UB_NS_INTERNAL;
     using InputChar = char_type_of_t<ArgType>;
-    basic_string_view<InputChar> sv(str_arg);
-    auto                         begin_str   = std::begin(sv);
-    auto                         end_str     = std::end(sv);
-    auto                         current_itt = begin_str;
-    while (current_itt != end_str)
+    const basic_string_view<InputChar> sv(str_arg);
+    for (auto current_itt = sv.begin(); current_itt != sv.end();)
     {
-        auto next_char32
-            = forward_scan_for_next_char32<Return_Reason>(current_itt, end_str);
-        if (next_char32.has_value())
-        {
-            current_itt    += next_char32.value().second;
-            auto character  = next_char32.value().first;
-            add_char_to_unicode_string(character, output_arg);
-        }
-        else
+        const auto next_char32 = forward_scan_for_next_char32<Return_Reason>(
+            current_itt, sv.end()
+        );
+        if (not next_char32.has_value())
         {
             if constexpr (Return_Reason)
             {
-                return make_optional(unicode_conversion_error{
+                return unicode_conversion_error{
                     .detail          = next_char32.error(),
                     .character_index = static_cast<std::size_t>(
-                        std::distance(begin_str, current_itt)
+                        std::distance(sv.begin(), current_itt)
                     )
-                });
+                };
             }
             else
             {
-                return std::optional<std::monostate>(std::in_place);
+                return monostate{};
             }
+        }
+        else
+        {
+            const auto [character, n_units] = next_char32.value();
+            add_char_to_unicode_string(character, output_arg);
+            current_itt += static_cast<ptrdiff_t>(n_units);
         }
     }
     return std::nullopt;
@@ -6178,7 +6133,7 @@ constexpr std::conditional_t<
                     }
                 );
             }
-            const size_t n_chars_to_read{ hex_escape_it->second };
+            const size_t        n_chars_to_read{hex_escape_it->second};
             std::array<char, 8> hex_digits{};
             std::uint32_t       hex_value{0};
             for (size_t idx{0}; idx < n_chars_to_read; ++idx)
@@ -6843,10 +6798,7 @@ constexpr std::u8string
         u8string chars_as_hex = u8"[";
         for (size_t idx{0}; idx < chars_size_arg; ++idx)
         {
-            if (idx > 0)
-            {
-                chars_as_hex.append(u8", ");
-            }
+            chars_as_hex.append(idx == 0 ? u8"" : u8", ");
             chars_as_hex.append(
                 make_hex_from_char<hex_padding::full_width, str_prefix::zero_x>(
                     char_array_arg[idx]
